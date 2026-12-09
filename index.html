@@ -784,7 +784,7 @@
         <button id="btn-flow" class="pill-btn flow-lr" onclick="toggleFlowDir()">流向 L→R</button>
         <button id="btn-speed" class="pill-btn active-blue" onclick="cycleSpeedMult()">0.5x</button>
         <button id="btn-sto" class="pill-btn sto-ok" onclick="toggleSTO()">STO 正常</button>
-        <button id="btn-info" class="pill-btn" onclick="toggleInfoModal()">ℹ 說明</button>
+        <button id="btn-info" class="pill-btn active-blue" onclick="toggleInfoModal()">ℹ 說明</button>
       </div>
     </header>
 
@@ -867,8 +867,8 @@
     </nav>
   </div>
 
-  <!-- 功能說明彈窗 -->
-  <div id="info-modal" onclick="if(event.target===this) toggleInfoModal(false)">
+  <!-- 功能說明彈窗 (啟動預設顯示) -->
+  <div id="info-modal" class="open" onclick="if(event.target===this) toggleInfoModal(false)">
     <div class="info-card" role="dialog" aria-modal="true" aria-label="設備功能說明">
       <div class="info-head">
         <h2>線上式全自動 PCB 免焊壓接機 — 功能說明</h2>
