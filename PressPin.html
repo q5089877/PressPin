@@ -1321,6 +1321,7 @@
             uniform vec3 uColor;
             uniform vec3 uCamPos;
             uniform float uSpec;
+            uniform vec4 uThread;
             void main() {
               vec3 N = normalize(vNorm);
               vec3 L = normalize(vec3(0.45, 0.85, 0.50));
@@ -1328,8 +1329,18 @@
               vec3 H = normalize(L + V);
               float diff = max(dot(N, L), 0.0);
               float spec = pow(max(dot(N, H), 0.0), 28.0) * uSpec;
+              vec3 baseCol = uColor;
+              if (uThread.y > 0.5) {
+                float isX = step(uThread.y, 1.5);
+                float coord = mix(vWorldPos.z, vWorldPos.x, isX);
+                float ang = mix(atan(N.x, N.y), atan(N.z, N.y), isX);
+                float h = sin((coord / uThread.x) * 6.2831853 + ang + uThread.z);
+                float groove = smoothstep(-0.35, 0.45, h);
+                baseCol *= (0.42 + 0.58 * groove);
+                spec *= (0.25 + 0.95 * groove);
+              }
               float hemi = 0.42 + 0.56 * diff;
-              gl_FragColor = vec4(uColor * hemi + vec3(spec), 1.0);
+              gl_FragColor = vec4(baseCol * hemi + vec3(spec), 1.0);
             }
           `;
           const compile = (type, src) => {
@@ -1354,7 +1365,8 @@
               uNormalMat: gl.getUniformLocation(prog, 'uNormalMat'),
               uColor: gl.getUniformLocation(prog, 'uColor'),
               uCamPos: gl.getUniformLocation(prog, 'uCamPos'),
-              uSpec: gl.getUniformLocation(prog, 'uSpec')
+              uSpec: gl.getUniformLocation(prog, 'uSpec'),
+              uThread: gl.getUniformLocation(prog, 'uThread')
             };
             const upload = g => {
               const pb = gl.createBuffer();
@@ -1458,7 +1470,7 @@
         [-.5,-.5,.5], [.5,-.5,.5], [-.5,.5,.5], [.5,.5,.5]
       ];
 
-      function drawPrim(isCyl, tx, ty, tz, rx, ry, rz, sx, sy, sz, color, axisId = null) {
+      function drawPrim(isCyl, tx, ty, tz, rx, ry, rz, sx, sy, sz, color, axisId = null, threadCfg = null) {
         const hl = isAxisHL(axisId);
         const col = hl ? [0.22, 0.80, 0.99] : color;
 
@@ -1485,7 +1497,12 @@
           gl.uniformMatrix4fv(loc.uModel, false, _matModel);
           gl.uniformMatrix3fv(loc.uNormalMat, false, _matNorm3);
           gl.uniform3f(loc.uColor, col[0], col[1], col[2]);
-          gl.uniform1f(loc.uSpec, METAL_COLS.has(color) ? 0.48 : 0.10);
+          gl.uniform1f(loc.uSpec, METAL_COLS.has(color) ? 0.52 : 0.10);
+          if (threadCfg) {
+            gl.uniform4f(loc.uThread, threadCfg[0], threadCfg[1], threadCfg[2], 1.0);
+          } else {
+            gl.uniform4f(loc.uThread, 10.0, 0.0, 0.0, 0.0);
+          }
           gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
         } else {
           M4.trsInto(_matModel, null, tx, ty, tz, rx, ry, rz, sx, sy, sz);
@@ -1607,9 +1624,10 @@
         addLabel(null, isLR ? 'OUT 出板 (+Z 近端)' : 'OUT 出板 (-Z 遠端)', pcbCenterX, PCB_TOP_Y + 42, outZ, 'out-tag');
 
         // B. 壓合龍門驅動組 (11 MsFA 左主軸 / 15 MsFB 右從動，外側高台粗螺桿 + 大馬達 + 寬拖鏈)
-        drawPrim(true,  -255, 145, 0, Math.PI*0.5, 0, 0, 15, 480, 15, C_CHROME, '11 MsFA');
+        const pressSpin = (STATE.pressZ / 12) * Math.PI * 2;
+        drawPrim(true,  -255, 145, 0, Math.PI*0.5, 0, 0, 15, 480, 15, C_CHROME, '11 MsFA', [12, 2, pressSpin]);
         drawPrim(false, -255, 148, 255, 0,0,0, 48, 48, 60, C_BLACK, '11 MsFA');
-        drawPrim(true,   255, 145, 0, Math.PI*0.5, 0, 0, 15, 480, 15, C_CHROME, '15 MsFB');
+        drawPrim(true,   255, 145, 0, Math.PI*0.5, 0, 0, 15, 480, 15, C_CHROME, '15 MsFB', [12, 2, pressSpin]);
         drawPrim(false,  255, 148, 255, 0,0,0, 48, 48, 60, C_BLACK, '15 MsFB');
         drawPrim(false, -288, 152, 30, 0,0,0, 22, 28, 320, C_BLACK);
         addLabel('11 MsFA', 'MsFA 壓合龍門', -255, 195, 255);
@@ -1629,7 +1647,7 @@
 
         // C1. 上壓橫移 16 MsFC (前掛粗螺桿 + 右端馬達 + 上方大拖鏈 + 下方感測器橫桿)
         const ux = STATE.upperX;
-        drawPrim(true,  0, 455, pz + 38, 0, 0, Math.PI*0.5, 12, 420, 12, C_CHROME, '16 MsFC');
+        drawPrim(true,  0, 455, pz + 38, 0, 0, Math.PI*0.5, 12, 420, 12, C_CHROME, '16 MsFC', [10, 1, (ux / 10) * Math.PI * 2]);
         drawPrim(false, 225, 455, pz + 38, 0,0,0, 44, 34, 34, C_BLACK, '16 MsFC');
         drawPrim(false, 0, 395, pz + 34, 0,0,0, 410, 8, 10, C_GRAY);
         drawPrim(false, ux, 455, pz + 32, 0,0,0, 76, 54, 68, C_GRAY, '16 MsFC');
@@ -1655,12 +1673,25 @@
         drawPrim(true,  ux, uRodBot + uRodH * 0.5, pz, 0, 0, 0, 24, uRodH, 24, C_CHROME, '22 MsCA');
         addLabel('20 MsCB', `MsCB 上旋轉 (${Math.round(STATE.upperRotDeg)}°)`, ux + 55, punchBottomY + 18, pz);
 
-        // Cognex 視覺相機（透過側掛支架鎖固於上壓主軸上，隨 MsCA 同步上下，不隨 MsCB 旋轉）
+        // Cognex 視覺相機（透過側掛支架鎖固於上壓主軸上，隨 MsCA 同步上下，含環形補光燈與拍照雷射光束）
         const camY = punchBottomY + 66;
-        drawPrim(false, ux,      camY,      pz,      0,0,0, 32, 12, 32, C_DARK, '22 MsCA');
-        drawPrim(false, ux - 28, camY,      pz + 10, 0,0,0, 56, 10, 14, C_SILVER, '22 MsCA');
-        drawPrim(false, ux - 56, camY,      pz + 18, 0,0,0, 30, 36, 30, C_TEAL, '22 MsCA');
-        drawPrim(true,  ux - 56, camY - 23, pz + 18, 0,0,0, 18, 12, 18, STATE.camFlash > 0 ? [1.0, 0.96, 0.4] : C_GOLD, '22 MsCA');
+        const camWorldX = ux - 56;
+        const camWorldZ = pz + 18;
+        const flashing = STATE.camFlash > 0;
+        drawPrim(false, ux,        camY,      pz,        0,0,0, 32, 12, 32, C_DARK, '22 MsCA');
+        drawPrim(false, ux - 28,   camY,      pz + 10,   0,0,0, 56, 10, 14, C_SILVER, '22 MsCA');
+        drawPrim(false, camWorldX, camY,      camWorldZ, 0,0,0, 30, 36, 30, C_TEAL, '22 MsCA');
+        // 鏡頭 + 環形補光燈
+        drawPrim(true,  camWorldX, camY - 22, camWorldZ, 0,0,0, 18, 10, 18, C_DARK, '22 MsCA');
+        drawPrim(true,  camWorldX, camY - 28, camWorldZ, 0,0,0, 28, 5,  28, flashing ? [0.45, 0.98, 1.0] : C_GOLD, '22 MsCA');
+        if (flashing) {
+          const beamTop = camY - 30;
+          const beamBot = STATE.visionTarget ? STATE.visionTarget.y : PCB_TOP_Y + 12;
+          const beamH = Math.max(10, beamTop - beamBot);
+          drawPrim(true, camWorldX, beamBot + beamH * 0.5, camWorldZ, 0,0,0, 4.5, beamH, 4.5, [0.35, 0.96, 1.0]);
+          drawPrim(false, camWorldX, beamBot + 2, camWorldZ, 0,0,0, 38, 2.5, 3.0, [1.0, 0.94, 0.25]);
+          drawPrim(false, camWorldX, beamBot + 2, camWorldZ, 0,0,0, 3.0, 2.5, 38, [1.0, 0.94, 0.25]);
+        }
 
         // C3. 下壓橫移 17 MsFD + 下頂升支撐 18 MsDA + 21 MsDB (嚴格從頂面 anvilTopY 往下建構！)
         const lx = STATE.lowerX;
@@ -1684,9 +1715,10 @@
         addLabel('18 MsDA', 'MsDA 下頂升', lx, 118, pz + 45);
 
         // D. 輸送龍門驅動組 (14 MsAA / 19 MsAB，內側小馬達 + 細螺桿 + 弧形拖鏈)
-        drawPrim(true,  -198, 140, 0, Math.PI*0.5, 0, 0, 9, 460, 9, C_SILVER, '14 MsAA');
+        const convSpin = (STATE.convZ / 7) * Math.PI * 2;
+        drawPrim(true,  -198, 140, 0, Math.PI*0.5, 0, 0, 9, 460, 9, C_SILVER, '14 MsAA', [7, 2, convSpin]);
         drawPrim(false, -198, 140, 248, 0,0,0, 30, 32, 44, C_DARK, '14 MsAA');
-        drawPrim(true,   198, 140, 0, Math.PI*0.5, 0, 0, 9, 460, 9, C_SILVER, '19 MsAB');
+        drawPrim(true,   198, 140, 0, Math.PI*0.5, 0, 0, 9, 460, 9, C_SILVER, '19 MsAB', [7, 2, convSpin]);
         drawPrim(false,  198, 140, 248, 0,0,0, 30, 32, 44, C_DARK, '19 MsAB');
         addLabel('14 MsAA', 'MsAA 輸送龍門', -198, 178, 248);
         addLabel('19 MsAB', 'MsAB (從動)', 198, 178, 248);
@@ -1703,12 +1735,13 @@
         drawPrim(false, leftRailX - 42, 198, cz, 0,0,0, 56, 26, 286, C_CHROME);
 
         // 13 MsAC 調寬機構：馬達位於固定軌外側 (-X) 近端 (+Z)，經折返皮帶箱 + 側向傳動聯動橫向調寬螺桿
+        const widthSpin = (STATE.width / 8) * Math.PI * 2;
         drawPrim(false, leftRailX - 78, 196, cz + 78, 0,0,0, 26, 28, 48, C_BLACK, '13 MsAC');
         drawPrim(false, leftRailX - 74, 196, cz + 42, 0,0,0, 20, 24, 24, C_DARK, '13 MsAC'); // 折返皮帶/傳動箱
-        drawPrim(true,  leftRailX - 70, 198, cz - 10, Math.PI*0.5, 0, 0, 8, 90, 8, C_CHROME, '13 MsAC'); // 側向傳動螺桿/連桿
+        drawPrim(true,  leftRailX - 70, 198, cz - 10, Math.PI*0.5, 0, 0, 8, 90, 8, C_CHROME, '13 MsAC', [8, 2, widthSpin]); // 側向傳動螺桿
         // 橫向調寬螺桿 (遠端 + 近端)
-        drawPrim(true, 0, 184, cz - 134, 0, 0, Math.PI*0.5, 8, 390, 8, C_CHROME, '13 MsAC');
-        drawPrim(true, 0, 178, cz + 128, 0, 0, Math.PI*0.5, 7, 390, 7, C_SILVER, '13 MsAC');
+        drawPrim(true, 0, 184, cz - 134, 0, 0, Math.PI*0.5, 8, 390, 8, C_CHROME, '13 MsAC', [8, 1, widthSpin]);
+        drawPrim(true, 0, 178, cz + 128, 0, 0, Math.PI*0.5, 7, 390, 7, C_SILVER, '13 MsAC', [8, 1, widthSpin]);
         addLabel('13 MsAC', `MsAC 調寬 (${Math.round(STATE.width)}mm)`, leftRailX - 88, 232, cz + 78);
 
         // 12 MsAD 輸送帶驅動：馬達位於固定軌外側 (-X) 遠端 (-Z)，經遠端橫向同步軸驅動左右窄軌皮帶
@@ -1790,11 +1823,14 @@
             }
           });
 
-          // Cognex 視覺對位十字光圈 (拍照閃光瞬間顯示於目標元件上方)
+          // Cognex 視覺對位四角取景框 (拍照閃光期間於目標元件周圍亮起)
           if (STATE.camFlash > 0 && STATE.visionTarget) {
             const vt = STATE.visionTarget;
-            drawPrim(false, vt.x, vt.y + 1.5, vt.z, 0, 0, 0, 34, 1.2, 2.2, [1.0, 0.94, 0.35]);
-            drawPrim(false, vt.x, vt.y + 1.5, vt.z, 0, 0, 0, 2.2, 1.2, 34, [1.0, 0.94, 0.35]);
+            const cCol = [0.35, 0.96, 1.0];
+            drawPrim(false, vt.x, vt.y + 2, vt.z - 18, 0, 0, 0, 36, 2.2, 2.2, cCol);
+            drawPrim(false, vt.x, vt.y + 2, vt.z + 18, 0, 0, 0, 36, 2.2, 2.2, cCol);
+            drawPrim(false, vt.x - 18, vt.y + 2, vt.z, 0, 0, 0, 2.2, 2.2, 36, cCol);
+            drawPrim(false, vt.x + 18, vt.y + 2, vt.z, 0, 0, 0, 2.2, 2.2, 36, cCol);
           }
         }
 
@@ -2177,18 +2213,23 @@
             detailText = STATE.subPhase === -1 ? 'Cognex 視覺拍照 (偏心補償)' : '輸送鎖定 | 壓合對位';
 
             if (STATE.subPhase === -1) {
-              // 0) Cognex 相機偏心對位拍照 (相機位於 ux - 56, pz + 18，故移至 worldX + 56, worldZ - 18)
-              STATE.currentStageSpeed = vPressG;
+              // 0) Cognex 相機偏心對位拍照 (相機位於 ux - 56, pz + 18，抵達後停頓 0.35s 閃光取像)
               const visX = clamp(m.worldX + 56, -120, 120);
               const visZ = clamp(m.worldZ - 18, -120, 120);
-              STATE.pressZ = moveToward(STATE.pressZ, visZ, effDt * vPressG);
-              STATE.upperX = moveToward(STATE.upperX, visX, effDt * vPressG);
-              STATE.lowerX = moveToward(STATE.lowerX, m.worldX, effDt * vPressG);
-              STATE.lowerRotDeg = moveToward(STATE.lowerRotDeg, comp.angle, effDt * 180);
-              if (Math.abs(STATE.pressZ - visZ) < 0.6 && Math.abs(STATE.upperX - visX) < 0.6) {
-                STATE.camFlash = 0.28;
-                STATE.visionTarget = { x: m.worldX, y: m.compTopY, z: m.worldZ };
-                STATE.subPhase = 0;
+              if (STATE.camFlash > 0) {
+                STATE.currentStageSpeed = 0;
+                detailText = `Cognex 閃光取像中 (${comp.id})`;
+                if (STATE.camFlash <= 0.06) STATE.subPhase = 0;
+              } else {
+                STATE.currentStageSpeed = vPressG;
+                STATE.pressZ = moveToward(STATE.pressZ, visZ, effDt * vPressG);
+                STATE.upperX = moveToward(STATE.upperX, visX, effDt * vPressG);
+                STATE.lowerX = moveToward(STATE.lowerX, m.worldX, effDt * vPressG);
+                STATE.lowerRotDeg = moveToward(STATE.lowerRotDeg, comp.angle, effDt * 180);
+                if (Math.abs(STATE.pressZ - visZ) < 0.6 && Math.abs(STATE.upperX - visX) < 0.6) {
+                  STATE.camFlash = 0.42;
+                  STATE.visionTarget = { x: m.worldX, y: m.compTopY, z: m.worldZ };
+                }
               }
             } else if (STATE.subPhase === 0) {
               // 1) 加上偏心補償 (-56, +18) 壓頭 XY 與旋轉對位（同時檢核上下雙軸到位）
