@@ -931,7 +931,7 @@
         { node: 15, id: '15 MsFB', zh: '壓合龍門右軸 (隨 MsFA 強制同步)', unit: 'mm', pos: 0, trq: 18.1, slaveOf: '11 MsFA' },
         { node: 22, id: '22 MsCA', zh: '上壓主缸 (O型框上橫樑中央)', unit: 'mm', pos: 0, trq: 46.5, slaveOf: null },
         { node: 18, id: '18 MsDA', zh: '下壓對頂缸 (45mm 時頂緊 PCB 底面)', unit: 'mm', pos: 0, trq: 41.2, slaveOf: null },
-        { node: 16, id: '16 MsFC', zh: '上壓橫移 (追蹤前固定軌動態中心)', unit: 'mm', pos: 0, trq: 12.6, slaveOf: null },
+        { node: 16, id: '16 MsFC', zh: '上壓橫移 (線性馬達 + 雙重載線軌)', unit: 'mm', pos: 0, trq: 12.6, slaveOf: null },
         { node: 17, id: '17 MsFD', zh: '下壓橫移 (下樑線軌同步追蹤對位)', unit: 'mm', pos: 0, trq: 11.8, slaveOf: null },
         { node: 20, id: '20 MsCB', zh: '上壓頭旋轉對位 (0°/90°)', unit: '°', pos: 0, trq: 6.4, slaveOf: null },
         { node: 21, id: '21 MsDB', zh: '下頂砧旋轉對位 (0°/90°)', unit: '°', pos: 0, trq: 6.1, slaveOf: null },
@@ -1645,23 +1645,32 @@
         drawPrim(false, -205, 102, pz, 0,0,-0.78, 70, 24, 42, C_SILVER);
         drawPrim(false,  205, 102, pz, 0,0, 0.78, 70, 24, 42, C_SILVER);
 
-        // C1. 上壓橫移 16 MsFC (前掛粗螺桿 + 右端馬達 + 上方大拖鏈 + 下方感測器橫桿)
+        // C1. 上壓橫移 16 MsFC (實機為線性馬達 + 雙排重載線軌 + 左右撞塊 + 正面垂直拖鏈，無螺桿)
         const ux = STATE.upperX;
-        drawPrim(true,  0, 455, pz + 38, 0, 0, Math.PI*0.5, 12, 420, 12, C_CHROME, '16 MsFC', [10, 1, (ux / 10) * Math.PI * 2]);
-        drawPrim(false, 225, 455, pz + 38, 0,0,0, 44, 34, 34, C_BLACK, '16 MsFC');
-        drawPrim(false, 0, 395, pz + 34, 0,0,0, 410, 8, 10, C_GRAY);
-        drawPrim(false, ux, 455, pz + 32, 0,0,0, 76, 54, 68, C_GRAY, '16 MsFC');
-        drawPrim(false, (ux + 175)*0.5, 496, pz + 36, 0,0,0, Math.abs(175 - ux) + 50, 18, 20, C_BLACK);
-        addLabel('16 MsFC', 'MsFC 上橫移', ux + 68, 488, pz + 44);
+        // 上橫樑頂面雙排重載線性滑軌 + 中央線性馬達定子磁軌 + 左右機械限位撞塊
+        drawPrim(false, 0,    493, pz + 20, 0,0,0, 420, 10, 10, C_CHROME, '16 MsFC');
+        drawPrim(false, 0,    493, pz - 20, 0,0,0, 420, 10, 10, C_CHROME, '16 MsFC');
+        drawPrim(false, 0,    491, pz,      0,0,0, 400, 6,  22, C_DARK,   '16 MsFC'); // 線性馬達定子磁軌
+        drawPrim(false, -216, 502, pz,      0,0,0, 22,  26, 54, C_GRAY);              // 左限位撞塊
+        drawPrim(false,  216, 502, pz,      0,0,0, 22,  26, 54, C_GRAY);              // 右限位撞塊
+        drawPrim(false, 0,    395, pz + 34, 0,0,0, 410, 8,  10, C_GRAY);              // 下方感測器橫桿
+        // 線性馬達動子滑台 + 雙線軌綠蓋滑塊 + 正面垂直拖鏈
+        drawPrim(false, ux,      502, pz,      0,0,0, 104, 14, 66, C_SILVER, '16 MsFC');
+        drawPrim(false, ux - 36, 494, pz + 22, 0,0,0, 22,  12, 14, C_GREEN,  '16 MsFC');
+        drawPrim(false, ux + 36, 494, pz + 22, 0,0,0, 22,  12, 14, C_GREEN,  '16 MsFC');
+        drawPrim(false, ux,      450, pz + 35, 0,0,0, 22,  96, 14, C_BLACK,  '16 MsFC'); // 正面垂直拖鏈
+        addLabel('16 MsFC', 'MsFC 上橫移', ux + 72, 514, pz + 36);
 
         // C2. 上壓軸 22 MsCA + 20 MsCB (嚴格從底面 punchBottomY 往上堆疊！)
         const punchBottomY = UPPER_HOME_PUNCH_BOT_Y - STATE.upperPressPos;
         const uRotRad = (STATE.upperRotDeg * Math.PI) / 180;
 
-        // 固定於上橫樑的黑色 MsCA 伺服主缸 (縮短緊湊化：Y = 475 ~ 567)
-        drawPrim(true, ux, 516, pz, 0,0,0, 62, 82, 62, C_BLACK, '22 MsCA');
-        drawPrim(true, ux, 562, pz, 0,0,0, 68, 10, 68, C_SILVER, '22 MsCA');
-        addLabel('22 MsCA', 'MsCA 上壓', ux, 582, pz);
+        // 固定於滑台的黑色 MsCA 伺服主缸 + 左右雙鍍鉻導柱 (對齊實機照片)
+        drawPrim(true, ux,      548, pz, 0,0,0, 62, 82, 62, C_BLACK,  '22 MsCA');
+        drawPrim(true, ux,      594, pz, 0,0,0, 68, 10, 68, C_SILVER, '22 MsCA');
+        drawPrim(true, ux - 44, 535, pz, 0,0,0, 14, 54, 14, C_CHROME, '22 MsCA'); // 左導柱
+        drawPrim(true, ux + 44, 535, pz, 0,0,0, 14, 54, 14, C_CHROME, '22 MsCA'); // 右導柱
+        addLabel('22 MsCA', 'MsCA 上壓', ux, 612, pz);
 
         // 藍色矩形壓頭塊: [punchBottomY, punchBottomY + 14]
         drawPrim(false, ux, punchBottomY + 7, pz, 0, uRotRad, 0, 42, 14, 18, C_BLUE, '20 MsCB');
