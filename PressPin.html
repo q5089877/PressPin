@@ -53,6 +53,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 6px;
       padding: 5px 10px;
       background: var(--bg-panel);
@@ -97,8 +98,7 @@
       align-items: center;
       gap: 5px;
       flex-shrink: 0;
-      flex-wrap: nowrap;
-      overflow-x: auto;
+      flex-wrap: wrap;
     }
 
     .pill-btn {
@@ -153,6 +153,22 @@
       border-color: #fb7185;
       color: #ffffff;
       box-shadow: 0 0 10px rgba(244, 63, 94, 0.5);
+    }
+
+    .pill-btn.door-open {
+      background: #92400e;
+      border-color: #fbbf24;
+      color: #fef3c7;
+    }
+
+    .fd-canvas {
+      display: block;
+      width: 100%;
+      height: 112px;
+      background: #070d1c;
+      border: 1px solid #1e293b;
+      border-radius: 6px;
+      margin-top: 4px;
     }
 
     /* 2. 主體工作區 (電腦左右雙欄 / 手機單欄) */
@@ -254,12 +270,6 @@
     .status-step {
       color: var(--accent);
       font-weight: 800;
-    }
-
-    .status-contact {
-      color: #fde68a;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-weight: 700;
     }
 
     .status-right {
@@ -783,6 +793,7 @@
         <button id="btn-jog-mode" class="pill-btn" onclick="toggleJogMode()">🎛 點動</button>
         <button id="btn-flow" class="pill-btn flow-lr" onclick="toggleFlowDir()">流向 L→R</button>
         <button id="btn-speed" class="pill-btn active-blue" onclick="cycleSpeedMult()">0.5x</button>
+        <button id="btn-door" class="pill-btn sto-ok" onclick="toggleDoor()">門:關</button>
         <button id="btn-sto" class="pill-btn sto-ok" onclick="toggleSTO()">STO 正常</button>
         <button id="btn-info" class="pill-btn active-blue" onclick="toggleInfoModal()">ℹ 說明</button>
       </div>
@@ -797,7 +808,7 @@
           <div class="view-group">
             <button class="cam-btn" onclick="setCameraPreset('iso')">等角</button>
             <button class="cam-btn" onclick="setCameraPreset('hmi')">HMI(L→R)</button>
-            <button class="cam-btn macro" onclick="setCameraPreset('macro')">🔍 微距壓頭</button>
+            <button id="btn-cam-macro" class="cam-btn macro" onclick="setCameraPreset('macro')">🔍 微距跟隨</button>
             <button class="cam-btn" onclick="setCameraPreset('front')">正面</button>
             <button class="cam-btn" onclick="setCameraPreset('side')">側面</button>
             <button class="cam-btn" onclick="setCameraPreset('top')">俯視</button>
@@ -1027,9 +1038,12 @@
         return FIXED_LEFT_MM + STATE.width * 0.5;
       }
 
+      function getPcbDims() {
+        return { w: Math.max(70, STATE.width - 12), d: 150 };
+      }
+
       function getCompMetrics(c) {
-        const pcbW = Math.max(70, STATE.width - 12);
-        const pcbD = 150;
+        const { w: pcbW, d: pcbD } = getPcbDims();
         const pcbCenterX = getPcbCenterX();
         const pcbZ = STATE.convZ + STATE.pcbLocalZ;
         const worldX = pcbCenterX + c.nx * (pcbW * 0.44);
@@ -1055,11 +1069,14 @@
       const STATE = {
         running: true,
         stoActive: false,
+        stoZone: 'NONE', // 'NONE' | 'PRESS' | 'CONV' | 'ALL'
+        doorOpen: false,
         labelMode: 'active', // 'active' (動態+點擊) | 'all' (全顯示) | 'off' (關閉)
         movingTimers: {},
         showFrame: false,
         labelAlphaIdx: 0,
         labelAlpha: 1.0,
+        camFollow: false,
         flowDir: 'LR', // 'LR' (-Z進 -> +Z出) | 'RL' (+Z進 -> -Z出)
         sideTab: 'list',
         mobileTab: '3d',
@@ -1101,14 +1118,20 @@
         // 自動 6 步驟循環
         step: 1,
         activeCompIdx: 0,
-        subPhase: 0,       // 0: XY與旋轉對位, 1: 下頂升+上壓快降預留2mm, 2: 低速實體接觸壓合, 3: 保壓, 4: 退回
+        subPhase: -1,      // -1: Cognex視覺拍照(偏心補償), 0: 壓頭XY與旋轉對位, 1: 下頂升+上壓快降預留2mm, 2: 低速實體接觸壓合, 3: 保壓, 4: 退回
         timer: 0,
         camFlash: 0,
-        contactStatusText: '',
+        visionTarget: null,
         isPressContact: false,
         pressProgress: 0,
         collisionAlarm: 0,
         collisionAxisId: null,
+        fdSamples: [],
+        fdCompLabel: '待命',
+        fdMaxPinFloat: 10,
+        fdStatus: 'IDLE', // 'IDLE' | 'PRESS' | 'OK' | 'NG'
+        simBentPin: false,
+        bentPinFault: false,
 
         // 單軸點動條狀態
         jogMode: false,
@@ -1281,22 +1304,32 @@
             attribute vec3 aPos;
             attribute vec3 aNorm;
             uniform mat4 uMVP;
+            uniform mat4 uModel;
             uniform mat3 uNormalMat;
             varying vec3 vNorm;
+            varying vec3 vWorldPos;
             void main() {
               vNorm = normalize(uNormalMat * aNorm);
+              vWorldPos = (uModel * vec4(aPos, 1.0)).xyz;
               gl_Position = uMVP * vec4(aPos, 1.0);
             }
           `;
           const fsSrc = `
             precision mediump float;
             varying vec3 vNorm;
+            varying vec3 vWorldPos;
             uniform vec3 uColor;
+            uniform vec3 uCamPos;
+            uniform float uSpec;
             void main() {
-              vec3 lightDir = normalize(vec3(0.45, 0.85, 0.50));
-              float diff = max(dot(normalize(vNorm), lightDir), 0.0);
-              float hemi = 0.44 + 0.56 * diff;
-              gl_FragColor = vec4(uColor * hemi, 1.0);
+              vec3 N = normalize(vNorm);
+              vec3 L = normalize(vec3(0.45, 0.85, 0.50));
+              vec3 V = normalize(uCamPos - vWorldPos);
+              vec3 H = normalize(L + V);
+              float diff = max(dot(N, L), 0.0);
+              float spec = pow(max(dot(N, H), 0.0), 28.0) * uSpec;
+              float hemi = 0.42 + 0.56 * diff;
+              gl_FragColor = vec4(uColor * hemi + vec3(spec), 1.0);
             }
           `;
           const compile = (type, src) => {
@@ -1317,8 +1350,11 @@
               aPos: gl.getAttribLocation(prog, 'aPos'),
               aNorm: gl.getAttribLocation(prog, 'aNorm'),
               uMVP: gl.getUniformLocation(prog, 'uMVP'),
+              uModel: gl.getUniformLocation(prog, 'uModel'),
               uNormalMat: gl.getUniformLocation(prog, 'uNormalMat'),
-              uColor: gl.getUniformLocation(prog, 'uColor')
+              uColor: gl.getUniformLocation(prog, 'uColor'),
+              uCamPos: gl.getUniformLocation(prog, 'uCamPos'),
+              uSpec: gl.getUniformLocation(prog, 'uSpec')
             };
             const upload = g => {
               const pb = gl.createBuffer();
@@ -1407,6 +1443,9 @@
       const C_AMBER  = [0.94, 0.62, 0.12];
       const C_LED    = [0.96, 0.99, 1.00];
 
+      const C_GRID   = [0.11, 0.16, 0.24];
+      const METAL_COLS = new Set([C_CHROME, C_GOLD, C_SILVER, C_AMBER]);
+
       function isAxisHL(axisId) {
         if (!axisId) return false;
         const m = mapToMaster(axisId);
@@ -1443,8 +1482,10 @@
             lastBoundMesh = mesh;
           }
           gl.uniformMatrix4fv(loc.uMVP, false, _matMVP);
+          gl.uniformMatrix4fv(loc.uModel, false, _matModel);
           gl.uniformMatrix3fv(loc.uNormalMat, false, _matNorm3);
           gl.uniform3f(loc.uColor, col[0], col[1], col[2]);
+          gl.uniform1f(loc.uSpec, METAL_COLS.has(color) ? 0.48 : 0.10);
           gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
         } else {
           M4.trsInto(_matModel, null, tx, ty, tz, rx, ry, rz, sx, sy, sz);
@@ -1469,12 +1510,6 @@
             });
           }
         }
-      }
-
-      function drawFlowArrow(x, y, z, dirZ, color) {
-        drawPrim(false, x, y, z, 0, 0, 0, 16, 6, 48, color);
-        drawPrim(false, x - 10, y, z + dirZ * 24, 0, dirZ * 0.68, 0, 8, 6, 28, color);
-        drawPrim(false, x + 10, y, z + dirZ * 24, 0, -dirZ * 0.68, 0, 8, 6, 28, color);
       }
 
       function isAxisMoving(axisId) {
@@ -1517,9 +1552,16 @@
         if (useWebGL && gl) {
           gl.clearColor(0.03, 0.048, 0.09, 1.0);
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+          gl.uniform3f(loc.uCamPos, ex, ey, ez);
         } else if (ctx2d) {
           ctx2d.fillStyle = '#070c17';
           ctx2d.fillRect(0, 0, vpW, vpH);
+        }
+
+        // 地面參考格線 (Y = -29mm，強化空間比例感)
+        for (let g = -480; g <= 480; g += 160) {
+          drawPrim(false, g, -29, 0, 0,0,0, 2, 1, 960, C_GRID);
+          drawPrim(false, 0, -29, g, 0,0,0, 960, 1, 2, C_GRID);
         }
 
         // A. 機台底座與外側高台 (baseTopY = 0)
@@ -1695,10 +1737,9 @@
         drawPrim(false, pcbCenterX, PCB_BOT_Y - 22, cz + 108, 0,0,0, supportSpan, 6, 8, C_SILVER);
         drawPrim(false, pcbCenterX, PCB_BOT_Y - 22, cz - 108, 0,0,0, supportSpan, 6, 8, C_SILVER);
 
-        // F. PCB 電路板與 4 種差異化 Press-fit 元件 (精確物理高度與壓入深度)
+        // F. PCB 電路板與 6 種差異化 Press-fit 元件 (精確物理高度與壓入深度)
         if (STATE.pcbPresent) {
-          const pcbW = Math.max(70, STATE.width - 12);
-          const pcbD = 150;
+          const { w: pcbW, d: pcbD } = getPcbDims();
           const pcbZ = cz + STATE.pcbLocalZ;
           drawPrim(false, pcbCenterX, PCB_BOT_Y + PCB_T * 0.5, pcbZ, 0,0,0, pcbW, PCB_T, pcbD, C_PCB);
 
@@ -1748,6 +1789,13 @@
               drawPrim(false, m.worldX + ox, pinCenterY, m.worldZ + oz, 0, rotY, 0, 1.8, pinLen, 1.8, C_GOLD);
             }
           });
+
+          // Cognex 視覺對位十字光圈 (拍照閃光瞬間顯示於目標元件上方)
+          if (STATE.camFlash > 0 && STATE.visionTarget) {
+            const vt = STATE.visionTarget;
+            drawPrim(false, vt.x, vt.y + 1.5, vt.z, 0, 0, 0, 34, 1.2, 2.2, [1.0, 0.94, 0.35]);
+            drawPrim(false, vt.x, vt.y + 1.5, vt.z, 0, 0, 0, 2.2, 1.2, 34, [1.0, 0.94, 0.35]);
+          }
         }
 
         if (!useWebGL && ctx2d) {
@@ -1808,26 +1856,135 @@
       }
 
       function isOverPcbFootprint(x, z, padX = 21, padZ = 9) {
-        const pcbW = Math.max(70, STATE.width - 12);
-        const pcbD = 150;
+        const { w: pcbW, d: pcbD } = getPcbDims();
         const pcbCenterX = getPcbCenterX();
         const pcbZ = STATE.convZ + STATE.pcbLocalZ;
         return Math.abs(x - pcbCenterX) < pcbW * 0.5 + padX && Math.abs(z - pcbZ) < pcbD * 0.5 + padZ;
       }
 
-      // 每一幀強制執行：由真實幾何接觸更新所有元件 pressDepth（含下頂砧與角度連鎖檢核）
+      const PRESS_ZONE_AXES = new Set(['11 MsFA', '15 MsFB', '22 MsCA', '18 MsDA', '16 MsFC', '17 MsFD', '20 MsCB', '21 MsDB']);
+      function isAxisLockedBySTO(id) {
+        if (STATE.stoZone === 'NONE') return false;
+        if (STATE.stoZone === 'ALL') return true;
+        const inPress = PRESS_ZONE_AXES.has(id) || PRESS_ZONE_AXES.has(mapToMaster(id));
+        return STATE.stoZone === 'PRESS' ? inPress : !inPress;
+      }
+
+      // 經典 Press-Fit 壓力－位移曲線模型 (0..1 位移 -> 0..100% 力值，含 OK 上下包絡)
+      function evalFDEnvelope(p) {
+        // 下限與上限包絡：0~0.18 接觸爬升、0.18~0.86 魚眼壓入平台、0.86~1.0 座底貼合升壓
+        let lo, hi;
+        if (p < 0.18) {
+          const t = p / 0.18;
+          lo = 8 + 24 * t;
+          hi = 26 + 38 * t;
+        } else if (p < 0.86) {
+          lo = 32 + 6 * Math.sin((p - 0.18) * 4.5);
+          hi = 66 + 6 * Math.sin((p - 0.18) * 4.5);
+        } else {
+          const t = (p - 0.86) / 0.14;
+          lo = 36 + 22 * t;
+          hi = 70 + 22 * t;
+        }
+        return { lo, hi };
+      }
+
+      function evalPressFitForce(p, bentPin) {
+        const env = evalFDEnvelope(p);
+        let f = (env.lo + env.hi) * 0.5 + 3.2 * Math.sin(p * 19.0);
+        if (bentPin && p >= 0.34) {
+          // 歪針異常：針腳頂歪孔緣，壓力在 34%~52% 位移急遽暴衝突破上限
+          f += clamp((p - 0.34) / 0.14, 0, 1.3) * 52.0;
+        }
+        return clamp(f, 5, 100);
+      }
+
+      function drawFDChart() {
+        const cv = document.getElementById('fd-canvas');
+        if (!cv) return;
+        const rect = cv.getBoundingClientRect();
+        if (rect.width < 40) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const bw = Math.floor(rect.width * dpr);
+        const bh = Math.floor(rect.height * dpr);
+        if (cv.width !== bw || cv.height !== bh) {
+          cv.width = bw; cv.height = bh;
+        }
+        const ctx = cv.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const W = rect.width, H = rect.height;
+        const padL = 28, padR = 8, padT = 10, padB = 18;
+        const pw = W - padL - padR, ph = H - padT - padB;
+        const gx = p => padL + clamp(p, 0, 1) * pw;
+        const gy = f => padT + (1 - clamp(f, 0, 100) / 100) * ph;
+
+        ctx.fillStyle = '#070d1c';
+        ctx.fillRect(0, 0, W, H);
+
+        // 格線
+        ctx.strokeStyle = 'rgba(51,65,85,0.55)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= 4; i++) {
+          const y = padT + (ph * i) / 4;
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+        }
+
+        // OK 上下包絡窗口 (綠色半透明)
+        ctx.beginPath();
+        for (let i = 0; i <= 40; i++) {
+          const p = i / 40;
+          const x = gx(p), y = gy(evalFDEnvelope(p).hi);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        for (let i = 40; i >= 0; i--) {
+          const p = i / 40;
+          ctx.lineTo(gx(p), gy(evalFDEnvelope(p).lo));
+        }
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.14)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
+        ctx.setLineDash([3, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 實測 F-D 曲線
+        if (STATE.fdSamples.length > 0) {
+          ctx.beginPath();
+          STATE.fdSamples.forEach((pt, idx) => {
+            const x = gx(pt.p), y = gy(pt.f);
+            if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.strokeStyle = STATE.fdStatus === 'NG' ? '#fb7185' : '#38bdf8';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          const last = STATE.fdSamples[STATE.fdSamples.length - 1];
+          ctx.fillStyle = STATE.fdStatus === 'NG' ? '#f43f5e' : '#7dd3fc';
+          ctx.beginPath();
+          ctx.arc(gx(last.p), gy(last.f), 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 座標軸文字
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '9.5px ui-monospace, monospace';
+        ctx.fillText('100%', 2, padT + 6);
+        ctx.fillText('50%', 5, padT + ph * 0.5 + 3);
+        ctx.fillText('0', 14, padT + ph + 2);
+        ctx.fillText(`0mm`, padL, H - 4);
+        ctx.fillText(`${STATE.fdMaxPinFloat.toFixed(1)}mm`, W - padR - 30, H - 4);
+      }
+
+      // 每一幀強制執行：由真實幾何接觸更新所有元件 pressDepth + 即時 F-D 曲線與歪針攔截
       function updatePhysicalContact() {
         STATE.isPressContact = false;
         STATE.pressProgress = 0;
-        if (!STATE.pcbPresent) {
-          STATE.contactStatusText = '';
-          return;
-        }
+        if (!STATE.pcbPresent) return;
+
         const headX = STATE.upperX;
         const headZ = STATE.pressZ;
         const punchBottomY = UPPER_HOME_PUNCH_BOT_Y - STATE.upperPressPos;
 
-        let contactMsg = '';
         PCB_COMPONENTS.forEach((comp, idx) => {
           const m = getCompMetrics(comp);
           const aligned = Math.abs(headX - m.worldX) < 16 && Math.abs(headZ - m.worldZ) < 16;
@@ -1836,30 +1993,44 @@
           if (aligned && inWorkZone) {
             const rotOk = Math.abs(STATE.upperRotDeg - comp.angle) <= 5;
             const anvilOk = isAnvilSupporting(comp, m);
-            const gap = punchBottomY - m.compTopY;
 
-            if (punchBottomY < m.compTopY_start && rotOk && anvilOk) {
+            if (punchBottomY < m.compTopY_start && rotOk && anvilOk && !STATE.bentPinFault) {
               const contactDepth = clamp(m.compTopY_start - punchBottomY, 0, comp.pinFloat);
+              const prevDepth = comp.pressDepth;
               comp.pressDepth = Math.max(comp.pressDepth, contactDepth);
               STATE.isPressContact = true;
-              STATE.pressProgress = comp.pressDepth / Math.max(0.1, comp.pinFloat);
-            }
-            if ((STATE.step === 3 && STATE.activeCompIdx === idx) || STATE.jogMode) {
-              if (!rotOk) {
-                contactMsg = `| ⚠ 角度錯位 (需 ${comp.angle}°)`;
-              } else if (!anvilOk && punchBottomY <= m.compTopY_start + 5) {
-                contactMsg = `| ⚠ 下頂砧未就位`;
-              } else if (comp.pressDepth >= comp.pinFloat - 0.05) {
-                contactMsg = `| 壓合到位 (${comp.pressDepth.toFixed(1)}/${comp.pinFloat.toFixed(1)}mm)`;
-              } else if (punchBottomY < m.compTopY_start) {
-                contactMsg = `| 實體接觸壓入 ${comp.pressDepth.toFixed(1)}/${comp.pinFloat.toFixed(1)}mm`;
-              } else {
-                contactMsg = `| 接近中 間隙 ${Math.max(0, gap).toFixed(1)}mm`;
+              const prog = comp.pressDepth / Math.max(0.1, comp.pinFloat);
+              STATE.pressProgress = prog;
+              STATE.fdCompLabel = comp.name;
+              STATE.fdMaxPinFloat = comp.pinFloat;
+
+              if (comp.pressDepth > prevDepth + 0.04 || STATE.fdSamples.length === 0) {
+                const f = evalPressFitForce(prog, STATE.simBentPin);
+                const env = evalFDEnvelope(prog);
+                STATE.fdSamples.push({ p: prog, f });
+                if (STATE.fdSamples.length > 90) STATE.fdSamples.shift();
+                if (f > env.hi + 4 && STATE.simBentPin) {
+                  // 攔截歪針異常：立即停機鎖定！
+                  STATE.fdStatus = 'NG';
+                  STATE.bentPinFault = true;
+                  STATE.simBentPin = false;
+                  STATE.running = false;
+                  stopJogHold();
+                  const btn = document.getElementById('btn-sim');
+                  btn.textContent = '▶ 繼續';
+                  btn.className = 'pill-btn active-blue';
+                  showToast(`⚠ F-D 曲線超限攔截：${comp.id} 偵測歪針過載 (${f.toFixed(0)}%)，已急停！`);
+                  if (STATE.sideTab === 'list') renderSidebar();
+                  else drawFDChart();
+                } else if (prog >= 0.98) {
+                  STATE.fdStatus = 'OK';
+                } else {
+                  STATE.fdStatus = 'PRESS';
+                }
               }
             }
           }
         });
-        STATE.contactStatusText = contactMsg;
       }
 
       function calcCycleTimeSec() {
@@ -1900,15 +2071,17 @@
           if (STATE.jogLimitTimer === 0) document.getElementById('jog-val-box').classList.remove('at-limit');
         }
 
-        // 1. 單軸點動條連續按住移動
-        if (STATE.jogMode && STATE.jogHoldDir !== 0 && !STATE.stoActive) {
+        // 1. 單軸點動條連續按住移動（安全門開啟時自動限速 0.3x 低速調機，分區 STO 鎖定所屬區域）
+        if (STATE.jogMode && STATE.jogHoldDir !== 0) {
           const cfg = getJogAxisCfg();
-          const mult = STATE.jogFast ? 2.5 : 1.0;
-          applyJogDelta(cfg.id, STATE.jogHoldDir * cfg.contSpeed * mult * dt);
+          if (!isAxisLockedBySTO(cfg.id)) {
+            const mult = STATE.doorOpen ? 0.3 : (STATE.jogFast ? 2.5 : 1.0);
+            applyJogDelta(cfg.id, STATE.jogHoldDir * cfg.contSpeed * mult * dt);
+          }
         }
 
-        // 2. 活動軌單側調寬 (+4mm 消背隙)
-        if (STATE.widthPhase !== 'IDLE' && !STATE.stoActive) {
+        // 2. 活動軌單側調寬 (+4mm 消背隙，輸送區 STO 時鎖定)
+        if (STATE.widthPhase !== 'IDLE' && !isAxisLockedBySTO('13 MsAC')) {
           const wStep = STATE.speeds.widthAdj * STATE.speedMult * dt;
           if (STATE.widthPhase === 'OVERSHOOT') {
             const overTarget = Math.min(224, STATE.targetWidth + 4);
@@ -1935,9 +2108,18 @@
         let detailText = STATE.jogMode ? `點動模式 (${flowTag})` : `已暫停 (${flowTag})`;
         let beltSpeed = 0;
 
-        if (STATE.stoActive) {
-          stepTitle = 'STO 急停鎖定';
-          detailText = '安全迴路切斷，已凍結所有軸向';
+        if (STATE.stoZone !== 'NONE') {
+          const zName = STATE.stoZone === 'PRESS' ? '壓合區 STO' : (STATE.stoZone === 'CONV' ? '輸送區 STO' : '全機 STO 急停');
+          stepTitle = `${zName} 鎖定`;
+          detailText = STATE.stoZone === 'ALL' ? '全機安全迴路切斷' : '鎖定區斷扭，非鎖定區仍可點動';
+          STATE.currentStageSpeed = 0;
+        } else if (STATE.bentPinFault) {
+          stepTitle = 'NG 歪針過載停機';
+          detailText = 'F-D 曲線突破上限！請點擊側欄「清除 NG」復歸';
+          STATE.currentStageSpeed = 0;
+        } else if (STATE.doorOpen) {
+          stepTitle = '安全門開啟 (調機模式)';
+          detailText = '自動循環鎖定，僅允許 0.3x 低速點動';
           STATE.currentStageSpeed = 0;
         } else if (STATE.running) {
           const effDt = dt * STATE.speedMult;
@@ -1982,7 +2164,7 @@
             if (Math.abs(STATE.convZ) < 0.5) {
               STATE.convZ = 0;
               STATE.activeCompIdx = 0;
-              STATE.subPhase = 0;
+              STATE.subPhase = -1;
               STATE.step = 3;
             }
           } else if (STATE.step === 3) {
@@ -1992,10 +2174,24 @@
             const targetPos = UPPER_HOME_PUNCH_BOT_Y - m.compTopY_end;
 
             stepTitle = `3. 壓合 ${comp.id} (${comp.angle}°/H${comp.contactH}mm)`;
-            detailText = '輸送鎖定 | 壓合對位';
+            detailText = STATE.subPhase === -1 ? 'Cognex 視覺拍照 (偏心補償)' : '輸送鎖定 | 壓合對位';
 
-            if (STATE.subPhase === 0) {
-              // 1) XY 與旋轉對位（需同時檢核上下雙軸到位）
+            if (STATE.subPhase === -1) {
+              // 0) Cognex 相機偏心對位拍照 (相機位於 ux - 56, pz + 18，故移至 worldX + 56, worldZ - 18)
+              STATE.currentStageSpeed = vPressG;
+              const visX = clamp(m.worldX + 56, -120, 120);
+              const visZ = clamp(m.worldZ - 18, -120, 120);
+              STATE.pressZ = moveToward(STATE.pressZ, visZ, effDt * vPressG);
+              STATE.upperX = moveToward(STATE.upperX, visX, effDt * vPressG);
+              STATE.lowerX = moveToward(STATE.lowerX, m.worldX, effDt * vPressG);
+              STATE.lowerRotDeg = moveToward(STATE.lowerRotDeg, comp.angle, effDt * 180);
+              if (Math.abs(STATE.pressZ - visZ) < 0.6 && Math.abs(STATE.upperX - visX) < 0.6) {
+                STATE.camFlash = 0.28;
+                STATE.visionTarget = { x: m.worldX, y: m.compTopY, z: m.worldZ };
+                STATE.subPhase = 0;
+              }
+            } else if (STATE.subPhase === 0) {
+              // 1) 加上偏心補償 (-56, +18) 壓頭 XY 與旋轉對位（同時檢核上下雙軸到位）
               STATE.currentStageSpeed = vPressG;
               STATE.pressZ = moveToward(STATE.pressZ, m.worldZ, effDt * vPressG);
               STATE.upperX = moveToward(STATE.upperX, m.worldX, effDt * vPressG);
@@ -2007,7 +2203,10 @@
                   Math.abs(STATE.lowerX - m.worldX) < 0.5 &&
                   Math.abs(STATE.upperRotDeg - comp.angle) < 0.5 &&
                   Math.abs(STATE.lowerRotDeg - comp.angle) < 0.5) {
-                STATE.camFlash = 0.20;
+                STATE.fdSamples = [];
+                STATE.fdCompLabel = comp.name;
+                STATE.fdMaxPinFloat = comp.pinFloat;
+                STATE.fdStatus = 'PRESS';
                 STATE.subPhase = 1;
               }
             } else if (STATE.subPhase === 1) {
@@ -2045,7 +2244,7 @@
                 STATE.lowerPressPos = 0;
                 if (!isLastComp) {
                   STATE.activeCompIdx++;
-                  STATE.subPhase = 0;
+                  STATE.subPhase = -1;
                 } else {
                   STATE.step = 4;
                 }
@@ -2106,31 +2305,44 @@
           }
         }
 
-        // 每幀強制執行真實幾何碰撞
+        // 每幀強制執行真實幾何碰撞與 F-D 曲線監控
         updatePhysicalContact();
 
+        // 微距壓頭柔和動態追蹤（使用者手動拖曳相機時自動解除）
+        if (STATE.camFollow) {
+          const alpha = 1 - Math.exp(-dt * 6.5);
+          const targetY = Math.max(PCB_BOT_Y, (UPPER_HOME_PUNCH_BOT_Y - STATE.upperPressPos) - 10);
+          STATE.cam.targetX += (STATE.upperX - STATE.cam.targetX) * alpha;
+          STATE.cam.targetY += (targetY - STATE.cam.targetY) * alpha;
+          STATE.cam.targetZ += (STATE.pressZ - STATE.cam.targetZ) * alpha;
+        }
+
         const sBar = document.getElementById('status-bar');
-        sBar.className = STATE.stoActive ? 'status-bar sto-alert' : 'status-bar';
+        sBar.className = (STATE.stoZone !== 'NONE' || STATE.bentPinFault) ? 'status-bar sto-alert' : 'status-bar';
         document.getElementById('status-step').textContent = stepTitle;
         document.getElementById('status-detail').textContent = detailText;
         document.getElementById('status-speed').textContent = `${Math.round(STATE.currentStageSpeed)} mm/s`;
 
-        // 動態位置與擬真扭力回授 (STO=0%、移動加載、Press-Fit 壓入力曲線、撞機峰值)
+        // 動態位置與擬真扭力回授 (分區 STO=0%、移動加載、Press-Fit 壓入力曲線、撞機/歪針峰值)
         const invDt = dt > 0.0001 ? 1 / dt : 60;
         const vOf = (cur, prev) => Math.abs(cur - prev) * invDt;
         const dynTrq = (id, base, vel, gain) => {
-          if (STATE.stoActive) return 0.0;
+          if (isAxisLockedBySTO(id)) return 0.0;
           if (STATE.collisionAlarm > 0 && STATE.collisionAxisId === id) return 99.9;
           return clamp(base + Math.min(35, vel * gain), 0, 99.9);
         };
 
-        let upperRamTrq = STATE.stoActive ? 0.0 : (14.5 + Math.min(18, vOf(STATE.upperPressPos, prevPos.upperPress) * 0.18));
-        let lowerRamTrq = STATE.stoActive ? 0.0 : (12.0 + Math.min(16, vOf(STATE.lowerPressPos, prevPos.lowerPress) * 0.16));
-        if (!STATE.stoActive) {
-          if (STATE.isPressContact) {
-            const curve = 0.55 + 0.45 * Math.sin(STATE.pressProgress * Math.PI);
-            upperRamTrq = clamp(42.0 + 46.0 * curve, 0, 96.0);
-            lowerRamTrq = clamp(36.0 + 40.0 * curve, 0, 92.0);
+        const pressLocked = isAxisLockedBySTO('22 MsCA');
+        let upperRamTrq = pressLocked ? 0.0 : (14.5 + Math.min(18, vOf(STATE.upperPressPos, prevPos.upperPress) * 0.18));
+        let lowerRamTrq = pressLocked ? 0.0 : (12.0 + Math.min(16, vOf(STATE.lowerPressPos, prevPos.lowerPress) * 0.16));
+        if (!pressLocked) {
+          if (STATE.bentPinFault) {
+            upperRamTrq = 99.9;
+            lowerRamTrq = 94.0;
+          } else if (STATE.isPressContact) {
+            const lastF = STATE.fdSamples.length ? STATE.fdSamples[STATE.fdSamples.length - 1].f : 65;
+            upperRamTrq = clamp(lastF, 0, 99.9);
+            lowerRamTrq = clamp(lastF * 0.88, 0, 96.0);
           } else if (STATE.step === 3 && STATE.subPhase === 3) {
             upperRamTrq = 54.0;
             lowerRamTrq = 48.0;
@@ -2381,8 +2593,8 @@
       }
 
       function applyJogDelta(id, delta) {
-        if (STATE.stoActive) {
-          showToast('STO 急停中，禁止手動點動！');
+        if (isAxisLockedBySTO(id)) {
+          showToast('該區域 STO 鎖定中，禁止點動！');
           stopJogHold();
           return;
         }
@@ -2403,17 +2615,18 @@
       function updateJogBarUI() {
         const cfg = getJogAxisCfg();
         const val = getJogAxisValue(cfg.id);
+        const locked = isAxisLockedBySTO(cfg.id);
         document.getElementById('jog-val-box').textContent = cfg.isRot ? `${Math.round(val)}°` : `${val.toFixed(1)}mm`;
         const stepLabels = cfg.isRot ? ['連續', '5°', '90°'] : ['連續', '1mm', '10mm'];
         document.getElementById('btn-jog-step').textContent = stepLabels[STATE.jogStepIdx];
-        document.getElementById('btn-jog-minus').disabled = STATE.stoActive;
-        document.getElementById('btn-jog-plus').disabled = STATE.stoActive;
+        document.getElementById('btn-jog-minus').disabled = locked;
+        document.getElementById('btn-jog-plus').disabled = locked;
       }
 
       function startJogAction(dir, btnEl) {
-        if (STATE.stoActive) { showToast('STO 急停中，禁止手動點動！'); return; }
-        if (STATE.running) window.toggleSim();
         const cfg = getJogAxisCfg();
+        if (isAxisLockedBySTO(cfg.id)) { showToast('該區域 STO 鎖定中，禁止點動！'); return; }
+        if (STATE.running) window.toggleSim();
         if (STATE.jogStepIdx === 0) {
           STATE.jogHoldDir = dir;
           if (btnEl) btnEl.classList.add('pressing');
@@ -2486,11 +2699,48 @@
       });
 
       window.toggleSim = function () {
-        if (STATE.stoActive) { showToast('STO 急停中，請先解除 STO！'); return; }
+        if (STATE.stoZone !== 'NONE') { showToast('分區/全機 STO 鎖定中，請先切回 STO 正常！'); return; }
+        if (STATE.doorOpen) { showToast('安全門開啟中，禁止自動循環（請先關門或改用低速點動）！'); return; }
+        if (STATE.bentPinFault) { showToast('歪針 NG 警報未解除，請先點擊「清除 NG」！'); return; }
         STATE.running = !STATE.running;
         const btn = document.getElementById('btn-sim');
         btn.textContent = STATE.running ? '⏸ 暫停' : '▶ 繼續';
         btn.className = STATE.running ? 'pill-btn amber' : 'pill-btn active-blue';
+      };
+
+      window.toggleDoor = function () {
+        STATE.doorOpen = !STATE.doorOpen;
+        const btn = document.getElementById('btn-door');
+        if (STATE.doorOpen) {
+          STATE.running = false;
+          document.getElementById('btn-sim').textContent = '▶ 繼續';
+          document.getElementById('btn-sim').className = 'pill-btn active-blue';
+          btn.textContent = '門:開';
+          btn.className = 'pill-btn door-open';
+          showToast('安全門已開啟：自動循環鎖定，僅允許 0.3x 低速調機點動');
+        } else {
+          btn.textContent = '門:關';
+          btn.className = 'pill-btn sto-ok';
+          showToast('安全門已關閉閉鎖，可恢復自動循環');
+        }
+      };
+
+      window.armBentPinTest = function () {
+        if (STATE.bentPinFault) {
+          STATE.bentPinFault = false;
+          STATE.simBentPin = false;
+          STATE.fdStatus = 'IDLE';
+          STATE.fdSamples = [];
+          STATE.upperPressPos = 0;
+          STATE.lowerPressPos = 0;
+          STATE.subPhase = -1;
+          showToast('已清除歪針 NG 並退回壓缸，可按繼續恢復運作');
+          if (STATE.sideTab === 'list') renderSidebar();
+          return;
+        }
+        STATE.simBentPin = !STATE.simBentPin;
+        showToast(STATE.simBentPin ? '已預約：下一次壓合將模擬歪針過載攔截！' : '已取消歪針異常模擬');
+        if (STATE.sideTab === 'list') renderSidebar();
       };
 
       window.toggleJogMode = function () {
@@ -2562,20 +2812,31 @@
       };
 
       window.toggleSTO = function () {
-        STATE.stoActive = !STATE.stoActive;
+        const order = ['NONE', 'PRESS', 'CONV', 'ALL'];
+        const next = order[(order.indexOf(STATE.stoZone) + 1) % order.length];
+        STATE.stoZone = next;
+        STATE.stoActive = next !== 'NONE';
         const btn = document.getElementById('btn-sto');
-        if (STATE.stoActive) {
-          STATE.running = false;
-          stopJogHold();
-          btn.textContent = 'STO 急停';
-          btn.className = 'pill-btn sto-err';
-          document.getElementById('btn-sim').textContent = '▶ 繼續';
-          document.getElementById('btn-sim').className = 'pill-btn active-blue';
-          showToast('STO 急停已觸發：所有軸向與點動已鎖定！');
-        } else {
+        if (next === 'NONE') {
           btn.textContent = 'STO 正常';
           btn.className = 'pill-btn sto-ok';
-          showToast('STO 已復歸，可恢復操作');
+          showToast('全機 STO 已復歸正常');
+        } else {
+          STATE.running = false;
+          stopJogHold();
+          document.getElementById('btn-sim').textContent = '▶ 繼續';
+          document.getElementById('btn-sim').className = 'pill-btn active-blue';
+          btn.className = 'pill-btn sto-err';
+          if (next === 'PRESS') {
+            btn.textContent = 'STO 壓合';
+            showToast('分區 STO：壓合區 8 軸斷扭鎖定（輸送區仍可點動）');
+          } else if (next === 'CONV') {
+            btn.textContent = 'STO 輸送';
+            showToast('分區 STO：輸送區 4 軸斷扭鎖定（壓合區仍可點動）');
+          } else {
+            btn.textContent = 'STO 全機';
+            showToast('全機 STO 急停：12 軸安全迴路全數斷扭鎖定！');
+          }
         }
         updateJogBarUI();
         if (STATE.sideTab === 'ctrl') renderSidebar();
@@ -2590,7 +2851,7 @@
       };
 
       window.toggleBoardPresent = function () {
-        if (STATE.stoActive) { showToast('STO 急停中！'); return; }
+        if (STATE.stoZone !== 'NONE') { showToast('STO 鎖定中！'); return; }
         if (STATE.widthPhase !== 'IDLE') {
           showToast('活動軌調寬定位中，禁止放板/清線（連鎖保護）');
           return;
@@ -2607,31 +2868,50 @@
           STATE.upperPressPos = 0;
           STATE.lowerPressPos = 0;
           STATE.pcbLocalZ = 0;
+          STATE.step = 2;
+          STATE.activeCompIdx = 0;
+          STATE.subPhase = -1;
+          STATE.fdSamples = [];
+          STATE.fdStatus = 'IDLE';
+          STATE.bentPinFault = false;
           PCB_COMPONENTS.forEach(c => c.pressDepth = 0);
           btn.textContent = '清線';
-          showToast('已重新放板至輸送帶（所有元件重置為未壓）');
+          showToast('已重新放板並重置作業步驟至移載中心（所有元件歸零）');
+          if (STATE.sideTab === 'list') renderSidebar();
         }
       };
+
+      function setCamFollow(on) {
+        STATE.camFollow = on;
+        const btn = document.getElementById('btn-cam-macro');
+        if (btn) btn.className = on ? 'cam-btn macro on' : 'cam-btn macro';
+      }
 
       window.setCameraPreset = function (preset) {
         const c = STATE.cam;
         if (preset === 'iso') {
+          setCamFollow(false);
           c.yaw = 0.56; c.pitch = 0.36; c.dist = 1120;
           c.targetX = -20; c.targetY = 250; c.targetZ = 0;
         } else if (preset === 'hmi') {
+          setCamFollow(false);
           c.yaw = -1.57; c.pitch = 0.22; c.dist = 1080;
           c.targetX = -20; c.targetY = 250; c.targetZ = 0;
         } else if (preset === 'macro') {
-          // 微距壓頭視角：直接鎖定當前 PCB 壓合區，距離 280mm 清晰檢視接觸縫隙
+          // 微距壓頭視角：啟用柔和動態追蹤壓頭（手動拖曳即解除）
+          setCamFollow(true);
           c.yaw = 0.48; c.pitch = 0.16; c.dist = 280;
-          c.targetX = getPcbCenterX(); c.targetY = PCB_TOP_Y + 22; c.targetZ = STATE.convZ + STATE.pcbLocalZ;
+          c.targetX = STATE.upperX; c.targetY = Math.max(PCB_BOT_Y, UPPER_HOME_PUNCH_BOT_Y - STATE.upperPressPos - 10); c.targetZ = STATE.pressZ;
         } else if (preset === 'front') {
+          setCamFollow(false);
           c.yaw = 0.0; c.pitch = 0.14; c.dist = 1060;
           c.targetX = -20; c.targetY = 250; c.targetZ = 0;
         } else if (preset === 'side') {
+          setCamFollow(false);
           c.yaw = 1.57; c.pitch = 0.18; c.dist = 1080;
           c.targetX = -20; c.targetY = 250; c.targetZ = 0;
         } else if (preset === 'top') {
+          setCamFollow(false);
           c.yaw = 0.0; c.pitch = 1.45; c.dist = 1150;
           c.targetX = -20; c.targetY = 220; c.targetZ = 0;
         }
@@ -2688,10 +2968,13 @@
       let activeSliderKey = null;
 
       window.randomizePcbNow = function () {
-        if (STATE.stoActive) { showToast('STO 急停中！'); return; }
+        if (STATE.stoZone !== 'NONE') { showToast('STO 鎖定中！'); return; }
         STATE.upperPressPos = 0;
         STATE.lowerPressPos = 0;
-        STATE.subPhase = 0;
+        STATE.subPhase = -1;
+        STATE.fdSamples = [];
+        STATE.fdStatus = 'IDLE';
+        STATE.bentPinFault = false;
         generateRandomPcb();
         showToast(`已生成隨機板型 #${STATE.pcbRecipeNo}（共 ${PCB_COMPONENTS.length} 顆元件）`);
       };
@@ -2745,7 +3028,7 @@
       };
 
       window._jogSlider = function (id, val, inputEl) {
-        if (STATE.stoActive) { showToast('STO 急停中，禁止手動點動！'); return; }
+        if (isAxisLockedBySTO(id)) { showToast('該區域 STO 鎖定中，禁止手動點動！'); return; }
         if (STATE.running) window.toggleSim();
         setJogAxisValue(id, Number(val));
         const actual = getJogAxisValue(id);
@@ -2776,6 +3059,19 @@
 
       function syncSidebarLive() {
         if (STATE.sideTab === 'list') {
+          const fdBadge = document.getElementById('fd-status-badge');
+          if (fdBadge) {
+            const st = STATE.fdStatus;
+            const cls = st === 'NG' ? 'comp-badge' : (st === 'OK' ? 'comp-badge done' : (st === 'PRESS' ? 'comp-badge busy' : 'comp-badge wait'));
+            fdBadge.className = cls;
+            fdBadge.style.background = st === 'NG' ? '#be123c' : '';
+            fdBadge.style.color = st === 'NG' ? '#fff' : '';
+            fdBadge.textContent = st === 'NG' ? 'NG 歪針攔截' : (st === 'OK' ? 'OK 合格' : (st === 'PRESS' ? '壓入監控中' : '待命'));
+          }
+          const fdSub = document.getElementById('fd-comp-sub');
+          if (fdSub) fdSub.textContent = STATE.fdCompLabel;
+          drawFDChart();
+
           const cxEl = document.getElementById('pcb-center-readout');
           if (cxEl) cxEl.textContent = `中心 X=${getPcbCenterX().toFixed(0)}mm`;
           PCB_COMPONENTS.forEach((c, idx) => {
@@ -2826,6 +3122,24 @@
       function renderSidebar() {
         const box = document.getElementById('sidebar-content');
         if (STATE.sideTab === 'list') {
+          const fdBtnTxt = STATE.bentPinFault ? '↺ 清除 NG' : (STATE.simBentPin ? '已預約歪針' : '⚠ 模擬歪針');
+          const fdBtnCls = STATE.bentPinFault ? 'pill-btn sto-err' : (STATE.simBentPin ? 'pill-btn amber' : 'pill-btn');
+          const fdHtml = `
+            <div class="spec-box">
+              <div class="box-title" style="color:#38bdf8;gap:4px;">
+                <span>📈 壓力－位移 (F-D) 監控</span>
+                <div style="display:flex;align-items:center;gap:4px;">
+                  <span id="fd-status-badge" class="comp-badge wait">待命</span>
+                  <button class="${fdBtnCls}" style="padding:2px 6px;font-size:10px;" onclick="armBentPinTest()">${fdBtnTxt}</button>
+                </div>
+              </div>
+              <div style="font-size:10px;color:#94a3b8;display:flex;justify-content:space-between;">
+                <span id="fd-comp-sub">${STATE.fdCompLabel}</span>
+                <span style="color:#34d399;">綠區: OK 包絡窗口</span>
+              </div>
+              <canvas id="fd-canvas" class="fd-canvas"></canvas>
+            </div>
+          `;
           const compHtml = `
             <div class="spec-box">
               <div class="box-title" style="color:#fde68a;gap:4px;">
@@ -2868,7 +3182,7 @@
               </div>
             </div>
           `).join('');
-          box.innerHTML = compHtml + axesHtml;
+          box.innerHTML = fdHtml + compHtml + axesHtml;
           syncSidebarLive();
           return;
         }
@@ -2923,7 +3237,7 @@
                     <span>${a.label}</span>
                     <span id="jv-${domKey}" style="font-family:monospace;color:#38bdf8;">${a.isRot ? Math.round(cur) + '°' : cur.toFixed(1) + ' ' + a.unit}</span>
                   </div>
-                  <input id="js-${domKey}" type="range" min="${a.min}" max="${a.max}" step="${a.isRot ? 1 : 0.5}" value="${cur}" ${STATE.stoActive ? 'disabled' : ''} onpointerdown="_sliderTrack('${domKey}', true)" onpointerup="_sliderTrack('${domKey}', false)" onblur="_sliderTrack('${domKey}', false)" oninput="_jogSlider('${a.id}', this.value, this)" />
+                  <input id="js-${domKey}" type="range" min="${a.min}" max="${a.max}" step="${a.isRot ? 1 : 0.5}" value="${cur}" ${isAxisLockedBySTO(a.id) ? 'disabled' : ''} onpointerdown="_sliderTrack('${domKey}', true)" onpointerup="_sliderTrack('${domKey}', false)" onblur="_sliderTrack('${domKey}', false)" oninput="_jogSlider('${a.id}', this.value, this)" />
                 </div>
               `;
             }).join('')}
@@ -2973,6 +3287,7 @@
         ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
         if (ptrs.size === 1) {
+          if (STATE.camFollow && Math.hypot(dx, dy) > 1.5) setCamFollow(false);
           if (isPanningMouse) {
             panCamera(dx, dy);
           } else {
@@ -2980,6 +3295,7 @@
             STATE.cam.pitch = clamp(STATE.cam.pitch + dy * 0.0075, -0.15, 1.48);
           }
         } else if (ptrs.size === 2) {
+          if (STATE.camFollow) setCamFollow(false);
           const [a, b] = Array.from(ptrs.values());
           const d = Math.hypot(a.x - b.x, a.y - b.y);
           const mid = { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 };
