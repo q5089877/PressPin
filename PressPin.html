@@ -1324,22 +1324,26 @@
             uniform vec4 uThread;
             void main() {
               vec3 N = normalize(vNorm);
-              vec3 L = normalize(vec3(0.45, 0.85, 0.50));
-              vec3 V = normalize(uCamPos - vWorldPos);
-              vec3 H = normalize(L + V);
-              float diff = max(dot(N, L), 0.0);
-              float spec = pow(max(dot(N, H), 0.0), 28.0) * uSpec;
               vec3 baseCol = uColor;
+              float specScale = 1.0;
               if (uThread.y > 0.5) {
                 float isX = step(uThread.y, 1.5);
                 float coord = mix(vWorldPos.z, vWorldPos.x, isX);
                 float ang = mix(atan(N.x, N.y), atan(N.z, N.y), isX);
-                float h = sin((coord / uThread.x) * 6.2831853 + ang + uThread.z);
-                float groove = smoothstep(-0.35, 0.45, h);
-                baseCol *= (0.42 + 0.58 * groove);
-                spec *= (0.25 + 0.95 * groove);
+                float phase = (coord / uThread.x) * 6.2831853 + ang + uThread.z;
+                // 擬真研磨滾珠螺桿：細溝槽 + 法線微凹凸金屬反光（無斑馬紋）
+                float groove = smoothstep(-0.85, -0.20, sin(phase));
+                vec3 axisDir = mix(vec3(0.0, 0.0, 1.0), vec3(1.0, 0.0, 0.0), isX);
+                N = normalize(N + axisDir * (cos(phase) * 0.22));
+                baseCol *= (0.78 + 0.22 * groove);
+                specScale = 0.65 + 0.55 * groove;
               }
-              float hemi = 0.42 + 0.56 * diff;
+              vec3 L = normalize(vec3(0.45, 0.85, 0.50));
+              vec3 V = normalize(uCamPos - vWorldPos);
+              vec3 H = normalize(L + V);
+              float diff = max(dot(N, L), 0.0);
+              float spec = pow(max(dot(N, H), 0.0), 28.0) * uSpec * specScale;
+              float hemi = 0.44 + 0.54 * diff;
               gl_FragColor = vec4(baseCol * hemi + vec3(spec), 1.0);
             }
           `;
