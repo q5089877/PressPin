@@ -1665,12 +1665,12 @@
         const punchBottomY = UPPER_HOME_PUNCH_BOT_Y - STATE.upperPressPos;
         const uRotRad = (STATE.upperRotDeg * Math.PI) / 180;
 
-        // 固定於滑台的黑色 MsCA 伺服主缸 + 左右雙鍍鉻導柱 (對齊實機照片)
-        drawPrim(true, ux,      548, pz, 0,0,0, 62, 82, 62, C_BLACK,  '22 MsCA');
-        drawPrim(true, ux,      594, pz, 0,0,0, 68, 10, 68, C_SILVER, '22 MsCA');
-        drawPrim(true, ux - 44, 535, pz, 0,0,0, 14, 54, 14, C_CHROME, '22 MsCA'); // 左導柱
-        drawPrim(true, ux + 44, 535, pz, 0,0,0, 14, 54, 14, C_CHROME, '22 MsCA'); // 右導柱
-        addLabel('22 MsCA', 'MsCA 上壓', ux, 612, pz);
+        // 固定於滑台的黑色 MsCA 伺服主缸 + 左右雙鍍鉻導柱 (對齊實機照片，不穿出外框 fh=590)
+        drawPrim(true, ux,      540, pz, 0,0,0, 62, 66, 62, C_BLACK,  '22 MsCA');
+        drawPrim(true, ux,      577, pz, 0,0,0, 68, 8,  68, C_SILVER, '22 MsCA');
+        drawPrim(true, ux - 44, 533, pz, 0,0,0, 14, 48, 14, C_CHROME, '22 MsCA'); // 左導柱
+        drawPrim(true, ux + 44, 533, pz, 0,0,0, 14, 48, 14, C_CHROME, '22 MsCA'); // 右導柱
+        addLabel('22 MsCA', 'MsCA 上壓', ux, 594, pz);
 
         // 藍色矩形壓頭塊: [punchBottomY, punchBottomY + 14]
         drawPrim(false, ux, punchBottomY + 7, pz, 0, uRotRad, 0, 42, 14, 18, C_BLUE, '20 MsCB');
