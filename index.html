@@ -708,7 +708,7 @@
         <button id="btn-sim" class="pill-btn amber" onclick="toggleSim()">⏸ 暫停</button>
         <button id="btn-jog-mode" class="pill-btn" onclick="toggleJogMode()">🎛 點動</button>
         <button id="btn-flow" class="pill-btn flow-lr" onclick="toggleFlowDir()">流向 L→R</button>
-        <button id="btn-speed" class="pill-btn active-blue" onclick="cycleSpeedMult()">1.0x</button>
+        <button id="btn-speed" class="pill-btn active-blue" onclick="cycleSpeedMult()">0.5x</button>
         <button id="btn-sto" class="pill-btn sto-ok" onclick="toggleSTO()">STO 正常</button>
       </div>
     </header>
@@ -973,8 +973,8 @@
         mobileTab: '3d',
         selectedId: null,
 
-        speedMultIdx: 2,
-        speedMult: 1.0,
+        speedMultIdx: 1,
+        speedMult: 0.5,
         speeds: {
           belt: 160,
           convGantry: 200,
