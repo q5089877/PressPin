@@ -739,7 +739,6 @@
           <div class="status-left">
             <span id="status-step" class="status-step">1. 進板端接板</span>
             <span id="status-detail">流向 L→R (-Z進→+Z出)</span>
-            <span id="status-contact" class="status-contact"></span>
           </div>
           <div id="status-speed" class="status-right">160 mm/s</div>
         </div>
@@ -2021,7 +2020,6 @@
         sBar.className = STATE.stoActive ? 'status-bar sto-alert' : 'status-bar';
         document.getElementById('status-step').textContent = stepTitle;
         document.getElementById('status-detail').textContent = detailText;
-        document.getElementById('status-contact').textContent = STATE.contactStatusText;
         document.getElementById('status-speed').textContent = `${Math.round(STATE.currentStageSpeed)} mm/s`;
 
         // 動態位置與擬真扭力回授 (STO=0%、移動加載、Press-Fit 壓入力曲線、撞機峰值)
