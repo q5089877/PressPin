@@ -1621,39 +1621,38 @@
         drawPrim(false, -fw - 49.2, 376.9, 232, 0, 0, -0.36, 4, 70, 96, C_SCREEN);
         addLabel(null, 'HMI 操作側 (-X)', -fw - 55, 435, 232, 'hmi-tag');
 
-        // A2c. 左右兩側上掀式安全門（空心視窗鋁框 + 門把 + 氣壓撐桿 + 綠/紅安全門鎖開關，隨 門:關/門:開 動畫掀開）
-        const doorTheta = STATE.doorOpenFrac * 1.32; // 最大上掀 ~76°
-        const doorH = 290, doorW = 320, doorZ = -12, hingeY = 576;
+        // A2c. 左右兩側「左右對開雙門」安全門（空心視窗鋁框 + 雙垂直門把 + 鉸鏈 + 綠/紅安全門鎖，隨 門:關/門:開 向外對開）
+        const doorTheta = STATE.doorOpenFrac * 1.75; // 最大向外對開 ~100°
+        const doorH = 290, doorW = 320, doorZ = -12, doorMidY = 431;
+        const leafW = doorW * 0.5 - 2;
         const lockCol = STATE.doorOpen ? [0.96, 0.25, 0.37] : C_GREEN;
         [-1, 1].forEach(side => {
           const hx = side * fw;
-          const rz = side * doorTheta;
-          const sinT = Math.sin(doorTheta), cosT = Math.cos(doorTheta);
-          const pt = d => [hx + side * d * sinT, hingeY - d * cosT];
-          // 頂部鉸鏈座 + 底部安全門鎖開關 (綠=閉鎖 / 紅=開啟)
-          drawPrim(false, hx, hingeY + 4, doorZ - doorW * 0.35, 0, 0, 0, 18, 12, 22, C_DARK);
-          drawPrim(false, hx, hingeY + 4, doorZ + doorW * 0.35, 0, 0, 0, 18, 12, 22, C_DARK);
-          drawPrim(false, hx + side * 6, hingeY - doorH - 6, doorZ, 0, 0, 0, 14, 16, 26, lockCol);
-          // 門框四邊 (頂橫桿、底橫桿、前/後立柱，中央鏤空不遮擋 3D 壓合視線)
-          const [tx, ty] = pt(6);
-          const [bx, by] = pt(doorH - 6);
-          const [mx, my] = pt(doorH * 0.5);
-          drawPrim(false, tx, ty, doorZ, 0, 0, rz, 10, 12, doorW, C_SILVER);
-          drawPrim(false, bx, by, doorZ, 0, 0, rz, 10, 12, doorW, C_SILVER);
-          drawPrim(false, mx, my, doorZ - doorW * 0.5 + 6, 0, 0, rz, 10, doorH, 12, C_SILVER);
-          drawPrim(false, mx, my, doorZ + doorW * 0.5 - 6, 0, 0, rz, 10, doorH, 12, C_SILVER);
-          // 門底橘黃把手
-          const [hx2, hy2] = pt(doorH - 18);
-          drawPrim(false, hx2 + side * 10 * cosT, hy2 + 10 * sinT, doorZ, 0, 0, rz, 8, 10, 86, C_AMBER);
-          // 雙側氣壓撐桿（連接機架與門框，開門時明顯伸出）
-          if (STATE.doorOpenFrac > 0.03) {
-            const [sx, sy] = pt(doorH * 0.45);
-            const ax = hx, ay = hingeY - 120;
-            const len = Math.hypot(sx - ax, sy - ay);
-            const ang = Math.atan2(sy - ay, sx - ax);
-            drawPrim(true, (ax + sx) * 0.5, (ay + sy) * 0.5, doorZ - doorW * 0.44, 0, 0, ang - Math.PI * 0.5, 5, len, 5, C_CHROME);
-            drawPrim(true, (ax + sx) * 0.5, (ay + sy) * 0.5, doorZ + doorW * 0.44, 0, 0, ang - Math.PI * 0.5, 5, len, 5, C_CHROME);
-          }
+          // 中央對開接縫頂部安全門鎖指示開關 (綠=閉鎖 / 紅=開啟)
+          drawPrim(false, hx + side * 6, doorMidY + doorH * 0.5 + 8, doorZ, 0, 0, 0, 14, 16, 26, lockCol);
+          // 兩片對開門扇：後扇 (dirZ=+1, 鉸鏈在 doorZ-doorW/2) 與 前扇 (dirZ=-1, 鉸鏈在 doorZ+doorW/2)
+          [-1, 1].forEach(leaf => {
+            const dirZ = -leaf;
+            const zH = doorZ + leaf * (doorW * 0.5);
+            const ry = side * dirZ * doorTheta;
+            const sinT = Math.sin(doorTheta), cosT = Math.cos(doorTheta);
+            const pt = d => [hx + side * d * sinT, zH + dirZ * d * cosT];
+            // 上下側邊鉸鏈座
+            drawPrim(false, hx, doorMidY + doorH * 0.32, zH, 0, 0, 0, 14, 22, 12, C_DARK);
+            drawPrim(false, hx, doorMidY - doorH * 0.32, zH, 0, 0, 0, 14, 22, 12, C_DARK);
+            // 單片門扇四邊鋁框 (頂桿、底桿、鉸鏈側立柱、中縫側立柱，中央鏤空不遮視線)
+            const [mx, mz] = pt(leafW * 0.5);
+            const [ix, iz] = pt(5);
+            const [ox, oz] = pt(leafW - 5);
+            drawPrim(false, mx, doorMidY + doorH * 0.5 - 5, mz, 0, ry, 0, 10, 10, leafW, C_SILVER);
+            drawPrim(false, mx, doorMidY - doorH * 0.5 + 5, mz, 0, ry, 0, 10, 10, leafW, C_SILVER);
+            drawPrim(false, ix, doorMidY, iz, 0, ry, 0, 10, doorH, 10, C_SILVER);
+            drawPrim(false, ox, doorMidY, oz, 0, ry, 0, 10, doorH, 10, C_SILVER);
+            // 中縫側橘黃垂直把手 (沿門面外法線偏出 9mm)
+            const [bx, bz] = pt(leafW - 14);
+            const outNx = side * cosT, outNz = -dirZ * sinT;
+            drawPrim(false, bx + outNx * 9, doorMidY, bz + outNz * 9, 0, ry, 0, 8, 72, 8, C_AMBER);
+          });
         });
 
         // A3. 進出板方向資訊（已移除 3D 箭頭模型）
