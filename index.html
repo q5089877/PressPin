@@ -1071,6 +1071,7 @@
         stoActive: false,
         stoZone: 'NONE', // 'NONE' | 'PRESS' | 'CONV' | 'ALL'
         doorOpen: false,
+        doorOpenFrac: 0, // 0: 門關閉, 1: 門全開 (3D 上掀動畫進度)
         labelMode: 'active', // 'active' (動態+點擊) | 'all' (全顯示) | 'off' (關閉)
         movingTimers: {},
         showFrame: false,
@@ -1611,14 +1612,49 @@
           drawPrim(false, 0, 120, -fd, 0,0,0, fw*2, 20, 14, C_WHITE);
         }
 
-        // A2b. 左側 (-X) 常駐傾斜 HMI 觸控操作面板（獨立於外框開關，作為操作面方位基準）
+        // A2b. 左側 (-X) 前端角落常駐傾斜 HMI 觸控操作面板（讓出中央安全門上掀空間，獨立於外框開關）
         if (!STATE.showFrame) {
-          drawPrim(false, -fw - 4, 175, 45, 0, 0, 0, 12, 350, 12, C_GRAY);
+          drawPrim(false, -fw - 4, 175, 232, 0, 0, 0, 12, 350, 12, C_GRAY);
         }
-        drawPrim(false, -fw - 24, 345, 45, 0, 0, -0.28, 32, 10, 10, C_GRAY);
-        drawPrim(false, -fw - 44, 375, 45, 0, 0, -0.36, 10, 86, 114, C_DARK);
-        drawPrim(false, -fw - 49.2, 376.9, 45, 0, 0, -0.36, 4, 70, 96, C_SCREEN);
-        addLabel(null, 'HMI 操作側 (-X)', -fw - 55, 435, 45, 'hmi-tag');
+        drawPrim(false, -fw - 24, 345, 232, 0, 0, -0.28, 32, 10, 10, C_GRAY);
+        drawPrim(false, -fw - 44, 375, 232, 0, 0, -0.36, 10, 86, 114, C_DARK);
+        drawPrim(false, -fw - 49.2, 376.9, 232, 0, 0, -0.36, 4, 70, 96, C_SCREEN);
+        addLabel(null, 'HMI 操作側 (-X)', -fw - 55, 435, 232, 'hmi-tag');
+
+        // A2c. 左右兩側上掀式安全門（空心視窗鋁框 + 門把 + 氣壓撐桿 + 綠/紅安全門鎖開關，隨 門:關/門:開 動畫掀開）
+        const doorTheta = STATE.doorOpenFrac * 1.32; // 最大上掀 ~76°
+        const doorH = 290, doorW = 320, doorZ = -12, hingeY = 576;
+        const lockCol = STATE.doorOpen ? [0.96, 0.25, 0.37] : C_GREEN;
+        [-1, 1].forEach(side => {
+          const hx = side * fw;
+          const rz = side * doorTheta;
+          const sinT = Math.sin(doorTheta), cosT = Math.cos(doorTheta);
+          const pt = d => [hx + side * d * sinT, hingeY - d * cosT];
+          // 頂部鉸鏈座 + 底部安全門鎖開關 (綠=閉鎖 / 紅=開啟)
+          drawPrim(false, hx, hingeY + 4, doorZ - doorW * 0.35, 0, 0, 0, 18, 12, 22, C_DARK);
+          drawPrim(false, hx, hingeY + 4, doorZ + doorW * 0.35, 0, 0, 0, 18, 12, 22, C_DARK);
+          drawPrim(false, hx + side * 6, hingeY - doorH - 6, doorZ, 0, 0, 0, 14, 16, 26, lockCol);
+          // 門框四邊 (頂橫桿、底橫桿、前/後立柱，中央鏤空不遮擋 3D 壓合視線)
+          const [tx, ty] = pt(6);
+          const [bx, by] = pt(doorH - 6);
+          const [mx, my] = pt(doorH * 0.5);
+          drawPrim(false, tx, ty, doorZ, 0, 0, rz, 10, 12, doorW, C_SILVER);
+          drawPrim(false, bx, by, doorZ, 0, 0, rz, 10, 12, doorW, C_SILVER);
+          drawPrim(false, mx, my, doorZ - doorW * 0.5 + 6, 0, 0, rz, 10, doorH, 12, C_SILVER);
+          drawPrim(false, mx, my, doorZ + doorW * 0.5 - 6, 0, 0, rz, 10, doorH, 12, C_SILVER);
+          // 門底橘黃把手
+          const [hx2, hy2] = pt(doorH - 18);
+          drawPrim(false, hx2 + side * 10 * cosT, hy2 + 10 * sinT, doorZ, 0, 0, rz, 8, 10, 86, C_AMBER);
+          // 雙側氣壓撐桿（連接機架與門框，開門時明顯伸出）
+          if (STATE.doorOpenFrac > 0.03) {
+            const [sx, sy] = pt(doorH * 0.45);
+            const ax = hx, ay = hingeY - 120;
+            const len = Math.hypot(sx - ax, sy - ay);
+            const ang = Math.atan2(sy - ay, sx - ax);
+            drawPrim(true, (ax + sx) * 0.5, (ay + sy) * 0.5, doorZ - doorW * 0.44, 0, 0, ang - Math.PI * 0.5, 5, len, 5, C_CHROME);
+            drawPrim(true, (ax + sx) * 0.5, (ay + sy) * 0.5, doorZ + doorW * 0.44, 0, 0, ang - Math.PI * 0.5, 5, len, 5, C_CHROME);
+          }
+        });
 
         // A3. 進出板方向資訊（已移除 3D 箭頭模型）
         const isLR = STATE.flowDir === 'LR';
@@ -2119,6 +2155,7 @@
         };
 
         if (STATE.camFlash > 0) STATE.camFlash = Math.max(0, STATE.camFlash - dt);
+        STATE.doorOpenFrac = moveToward(STATE.doorOpenFrac, STATE.doorOpen ? 1 : 0, dt * 3.2);
         if (STATE.collisionAlarm > 0) {
           STATE.collisionAlarm = Math.max(0, STATE.collisionAlarm - dt);
           if (STATE.collisionAlarm === 0) STATE.collisionAxisId = null;
