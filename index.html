@@ -694,6 +694,80 @@
       .jog-val-box { min-width: 56px; font-size: 11px; padding: 6px 4px; }
       .jog-kbd-hint { display: none; }
     }
+
+    /* 功能說明彈窗 */
+    #info-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(4px);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #info-modal.open { display: flex; }
+
+    .info-card {
+      width: 100%;
+      max-width: 480px;
+      max-height: 85dvh;
+      overflow-y: auto;
+      background: var(--bg-panel);
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      padding: 16px 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      color: var(--text-main);
+    }
+
+    .info-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .info-head h2 {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .info-lead {
+      font-size: 13px;
+      color: #e2e8f0;
+      margin-bottom: 12px;
+      line-height: 1.5;
+    }
+
+    .info-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .info-list li {
+      background: rgba(30, 41, 59, 0.72);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: #cbd5e1;
+    }
+
+    .info-list li strong {
+      color: #f8fafc;
+      font-weight: 800;
+    }
   </style>
 </head>
 <body>
@@ -710,6 +784,7 @@
         <button id="btn-flow" class="pill-btn flow-lr" onclick="toggleFlowDir()">流向 L→R</button>
         <button id="btn-speed" class="pill-btn active-blue" onclick="cycleSpeedMult()">0.5x</button>
         <button id="btn-sto" class="pill-btn sto-ok" onclick="toggleSTO()">STO 正常</button>
+        <button id="btn-info" class="pill-btn" onclick="toggleInfoModal()">ℹ 說明</button>
       </div>
     </header>
 
@@ -790,6 +865,24 @@
       <button id="mob-tab-list" class="mob-tab-btn" onclick="switchMobileTab('list')">12 軸清單</button>
       <button id="mob-tab-ctrl" class="mob-tab-btn" onclick="switchMobileTab('ctrl')">速度 / 點動</button>
     </nav>
+  </div>
+
+  <!-- 功能說明彈窗 -->
+  <div id="info-modal" onclick="if(event.target===this) toggleInfoModal(false)">
+    <div class="info-card" role="dialog" aria-modal="true" aria-label="設備功能說明">
+      <div class="info-head">
+        <h2>線上式全自動 PCB 免焊壓接機 — 功能說明</h2>
+        <button class="pill-btn" onclick="toggleInfoModal(false)">✕ 關閉</button>
+      </div>
+      <p class="info-lead">這台是線上式全自動 PCB 免焊壓接機，主要功能如下：</p>
+      <ul class="info-list">
+        <li><strong>免焊冷壓：</strong>以高推力伺服缸將魚眼針連接器壓入 PCB 通孔，免去高溫焊接與板彎風險。</li>
+        <li><strong>O 型框對壓：</strong>上下壓頭於閉合框內同步對壓，抵消噸級反作用力，防止機架變形與破板。</li>
+        <li><strong>多點巡檢對位：</strong>結合視覺對位、橫移與旋轉軸，自動依各元件座標、角度與高度精準壓合。</li>
+        <li><strong>自動接駁調寬：</strong>獨立輸送龍門銜接產線，壓合時鎖定靜止；軌道自動調寬可快速換線。</li>
+        <li><strong>品管與安全：</strong>即時監控「壓力－位移」曲線攔截歪針不良，並具安全門與分區 STO 防護。</li>
+      </ul>
+    </div>
   </div>
 
   <script>
@@ -2377,6 +2470,21 @@
       // =========================================================================
       // 8. 互動控制 API 與側邊欄渲染
       // =========================================================================
+      window.toggleInfoModal = function (force) {
+        const modal = document.getElementById('info-modal');
+        const btn = document.getElementById('btn-info');
+        const open = typeof force === 'boolean' ? force : !modal.classList.contains('open');
+        modal.classList.toggle('open', open);
+        btn.className = open ? 'pill-btn active-blue' : 'pill-btn';
+      };
+
+      window.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          const modal = document.getElementById('info-modal');
+          if (modal && modal.classList.contains('open')) window.toggleInfoModal(false);
+        }
+      });
+
       window.toggleSim = function () {
         if (STATE.stoActive) { showToast('STO 急停中，請先解除 STO！'); return; }
         STATE.running = !STATE.running;
