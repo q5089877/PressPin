@@ -176,14 +176,16 @@
     /* 視角切換列 */
     .view-bar {
       flex-shrink: 0;
+      height: 36px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 6px;
-      padding: 5px 10px;
+      padding: 0 10px;
       background: var(--bg-bar);
       border-bottom: 1px solid #1e293b;
       overflow-x: auto;
+      overflow-y: hidden;
     }
 
     .view-group {
@@ -217,14 +219,15 @@
       color: #cffafe;
     }
 
-    /* 單行即時狀態列 */
+    /* 單行即時狀態列 (固定高度防手機文字變動觸發畫布 Resize 閃爍) */
     .status-bar {
       flex-shrink: 0;
+      height: 26px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 4px 10px;
+      padding: 0 10px;
       background: #091020;
       border-bottom: 1px solid #1e293b;
       font-size: 11px;
@@ -278,6 +281,8 @@
     }
 
     #gl-canvas {
+      position: absolute;
+      inset: 0;
       display: block;
       width: 100%;
       height: 100%;
@@ -299,7 +304,6 @@
       position: absolute;
       left: 0;
       top: 0;
-      will-change: transform;
       padding: 2px 6px;
       border-radius: 5px;
       font-size: 10px;
@@ -385,12 +389,13 @@
     /* 3D 畫布正下方 46px 上下文控制條 (原地替換：調寬列 <-> 單軸點動條) */
     .context-bar {
       flex-shrink: 0;
-      min-height: 46px;
+      height: 46px;
       display: flex;
       align-items: center;
-      padding: 5px 10px;
+      padding: 0 10px;
       background: var(--bg-bar);
       border-top: 1px solid #1e293b;
+      overflow: hidden;
     }
 
     .ctx-width-row,
@@ -1173,9 +1178,10 @@
       }
 
       function initRenderer() {
+        const glOpts = { antialias: true, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance' };
         try {
-          gl = canvas.getContext('webgl', { antialias: true, alpha: false }) ||
-               canvas.getContext('experimental-webgl', { antialias: true, alpha: false });
+          gl = canvas.getContext('webgl', glOpts) ||
+               canvas.getContext('experimental-webgl', glOpts);
         } catch (_) { gl = null; }
 
         if (gl) {
@@ -1253,17 +1259,30 @@
       }
 
       let vpW = 640, vpH = 480;
+      let needResize = true;
+      function scheduleResize() {
+        needResize = true;
+      }
       function resizeViewport() {
+        needResize = false;
         const rect = canvasWrap.getBoundingClientRect();
-        vpW = Math.max(200, Math.floor(rect.width));
-        vpH = Math.max(160, Math.floor(rect.height));
+        if (rect.width < 10 || rect.height < 10) return;
+        const nextW = Math.max(200, Math.floor(rect.width));
+        const nextH = Math.max(160, Math.floor(rect.height));
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        canvas.width = Math.floor(vpW * dpr);
-        canvas.height = Math.floor(vpH * dpr);
-        if (useWebGL && gl) {
-          gl.viewport(0, 0, canvas.width, canvas.height);
-        } else if (ctx2d) {
-          ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const bufW = Math.floor(nextW * dpr);
+        const bufH = Math.floor(nextH * dpr);
+        vpW = nextW;
+        vpH = nextH;
+        // 僅在實際像素尺寸改變時才重設 canvas.width/height，避免手機端無故清空 WebGL 緩衝區閃爍
+        if (canvas.width !== bufW || canvas.height !== bufH) {
+          canvas.width = bufW;
+          canvas.height = bufH;
+          if (useWebGL && gl) {
+            gl.viewport(0, 0, canvas.width, canvas.height);
+          } else if (ctx2d) {
+            ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+          }
         }
       }
 
@@ -1383,6 +1402,8 @@
       }
 
       function renderScene() {
+        // 在 rAF 繪製當幀同步執行 Resize，杜絕非同步清空畫布造成黑屏閃爍
+        if (needResize) resizeViewport();
         pickBoxes = [];
         pendingLabels = [];
         drawQueue2D = [];
@@ -1390,8 +1411,9 @@
 
         const c = STATE.cam;
         const aspect = vpW / vpH;
-        const near = Math.max(2, c.dist * 0.015);
-        const far = 12000;
+        // 收緊 near/far 比例 (far/near <= 40)，根治手機 16-bit 深度緩衝區 Z-fighting 閃爍
+        const near = Math.max(30, c.dist * 0.12);
+        const far = c.dist + 2200;
         const proj = M4.perspective(0.74, aspect, near, far);
 
         const ex = c.targetX + Math.sin(c.yaw) * Math.cos(c.pitch) * c.dist;
@@ -2553,7 +2575,7 @@
           STATE.sideTab = tab;
           renderSidebar();
         } else {
-          setTimeout(resizeViewport, 20);
+          scheduleResize();
         }
       };
 
@@ -2912,9 +2934,9 @@
         renderSidebar();
 
         if (typeof ResizeObserver !== 'undefined') {
-          new ResizeObserver(resizeViewport).observe(canvasWrap);
+          new ResizeObserver(scheduleResize).observe(canvasWrap);
         } else {
-          window.addEventListener('resize', resizeViewport);
+          window.addEventListener('resize', scheduleResize);
         }
 
         requestAnimationFrame(tick);
