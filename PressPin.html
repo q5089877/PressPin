@@ -1581,10 +1581,12 @@
           drawPrim(false, 0, -29, g, 0,0,0, 960, 1, 2, C_GRID);
         }
 
-        // A. 機台底座與外側高台 (baseTopY = 0)
+        // A. 機台底座、外側高台與輸送龍門側掛支撐平台 (baseTopY = 0，避開下橫樑 Y=44~80)
         drawPrim(false, 0, -14, 0, 0,0,0, 580, 28, 560, C_DARK);
         drawPrim(false, -255, 65, 0, 0,0,0, 56, 130, 520, C_SILVER);
         drawPrim(false,  255, 65, 0, 0,0,0, 56, 130, 520, C_SILVER);
+        drawPrim(false, -212, 120, 0, 0,0,0, 52, 16, 520, C_GRAY); // 左輸送龍門螺桿承台 (鎖於高台內側)
+        drawPrim(false,  212, 120, 0, 0,0,0, 52, 16, 520, C_GRAY); // 右輸送龍門螺桿承台
         drawPrim(false, 0, 18,  260, 0,0,0, 570, 36, 36, C_WHITE);
         drawPrim(false, 0, 18, -260, 0,0,0, 570, 36, 36, C_WHITE);
 
@@ -1722,12 +1724,16 @@
         addLabel('21 MsDB', `MsDB 下旋轉 (${Math.round(STATE.lowerRotDeg)}°)`, lx + 55, anvilTopY - 14, pz);
         addLabel('18 MsDA', 'MsDA 下頂升', lx, 118, pz + 45);
 
-        // D. 輸送龍門驅動組 (14 MsAA / 19 MsAB，內側小馬達 + 細螺桿 + 弧形拖鏈)
+        // D. 輸送龍門驅動組 (14 MsAA / 19 MsAB，鎖固於側掛承台 Y=128 上之 BK/BF 軸承座 + 細螺桿 + 馬達)
         const convSpin = (STATE.convZ / 7) * Math.PI * 2;
         drawPrim(true,  -198, 140, 0, Math.PI*0.5, 0, 0, 9, 460, 9, C_SILVER, '14 MsAA', [7, 2, convSpin]);
-        drawPrim(false, -198, 140, 248, 0,0,0, 30, 32, 44, C_DARK, '14 MsAA');
+        drawPrim(false, -198, 138,  224, 0,0,0, 24, 20, 16, C_DARK, '14 MsAA'); // BK 固定端軸承座
+        drawPrim(false, -198, 138, -226, 0,0,0, 24, 20, 16, C_DARK, '14 MsAA'); // BF 支撐端軸承座
+        drawPrim(false, -198, 142,  250, 0,0,0, 30, 28, 40, C_BLACK, '14 MsAA');
         drawPrim(true,   198, 140, 0, Math.PI*0.5, 0, 0, 9, 460, 9, C_SILVER, '19 MsAB', [7, 2, convSpin]);
-        drawPrim(false,  198, 140, 248, 0,0,0, 30, 32, 44, C_DARK, '19 MsAB');
+        drawPrim(false,  198, 138,  224, 0,0,0, 24, 20, 16, C_DARK, '19 MsAB');
+        drawPrim(false,  198, 138, -226, 0,0,0, 24, 20, 16, C_DARK, '19 MsAB');
+        drawPrim(false,  198, 142,  250, 0,0,0, 30, 28, 40, C_BLACK, '19 MsAB');
         addLabel('14 MsAA', 'MsAA 輸送龍門', -198, 178, 248);
         addLabel('19 MsAB', 'MsAB (從動)', 198, 178, 248);
 
@@ -1736,8 +1742,11 @@
         const leftRailX = FIXED_LEFT_MM;
         const rightRailX = FIXED_LEFT_MM + STATE.width;
 
+        // 輸送龍門滑台 + 螺桿螺帽座 (直接咬合於 Y=140 螺桿，不再懸空)
         drawPrim(false, -198, 178, cz, 0,0,0, 24, 34, 300, C_SILVER, '14 MsAA');
+        drawPrim(false, -198, 150, cz, 0,0,0, 22, 24, 42,  C_DARK,   '14 MsAA');
         drawPrim(false,  198, 178, cz, 0,0,0, 24, 34, 300, C_SILVER, '19 MsAB');
+        drawPrim(false,  198, 150, cz, 0,0,0, 22, 24, 42,  C_DARK,   '19 MsAB');
 
         // 固定軌外側 (-X) 不鏽鋼機構護罩（對應實機照片寬銀色不鏽鋼上蓋）
         drawPrim(false, leftRailX - 42, 198, cz, 0,0,0, 56, 26, 286, C_CHROME);
