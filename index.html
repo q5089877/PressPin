@@ -1121,7 +1121,7 @@
           <div id="status-speed" class="status-right">160 mm/s</div>
         </div>
 
-        <!-- 90秒互動挑戰 HUD 條 (非挑戰模式自動隱藏) -->
+        <!-- 2分鐘互動挑戰 HUD 條 (非挑戰模式自動隱藏) -->
         <div id="game-hud-bar" class="game-hud-bar">
           <div class="game-mission-wrap">
             <span id="game-mission-tag" class="game-tag normal">量產中</span>
@@ -1131,7 +1131,7 @@
           <div class="game-stats">
             <span id="game-profit" class="game-profit">NT$ 0</span>
             <span id="game-boards" class="game-chip">0片</span>
-            <span id="game-timer" class="game-timer">01:30</span>
+            <span id="game-timer" class="game-timer">02:00</span>
           </div>
         </div>
 
@@ -1191,7 +1191,7 @@
       <div class="info-head">
         <h2>12 軸 PCB 免焊壓接機 3D — 選擇模式</h2>
       </div>
-      <p class="info-lead" style="margin-bottom:4px;">請選擇進入「自由模擬展示」或「90 秒產線互動挑戰」：</p>
+      <p class="info-lead" style="margin-bottom:4px;">請選擇進入「自由模擬展示」或「2 分鐘產線互動挑戰」：</p>
       <div class="start-grid">
         <button class="start-choice" onclick="launchMode('sim')">
           <span class="start-choice-icon">🔧</span>
@@ -1200,7 +1200,7 @@
         </button>
         <button class="start-choice game" onclick="launchMode('game')">
           <span class="start-choice-icon">🎮</span>
-          <span class="start-choice-title">90 秒挑戰遊戲</span>
+          <span class="start-choice-title">2 分鐘挑戰遊戲</span>
           <span class="start-choice-desc">限時量產並即時排除急單調寬、歪針攔截與安全門 STO 突發事件，結算損益評級。</span>
         </button>
       </div>
@@ -1229,11 +1229,11 @@
     </div>
   </div>
 
-  <!-- 90秒挑戰結算戰報彈窗 -->
+  <!-- 2分鐘挑戰結算戰報彈窗 -->
   <div id="game-result-modal" onclick="if(event.target===this) closeGameResult()">
     <div class="info-card" role="dialog" aria-modal="true" aria-label="互動挑戰戰報">
       <div class="info-head">
-        <h2>🏆 90 秒產線互動挑戰 — 結算戰報</h2>
+        <h2>🏆 2 分鐘產線互動挑戰 — 結算戰報</h2>
         <button class="pill-btn" onclick="closeGameResult()">✕ 關閉</button>
       </div>
       <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px;">
@@ -4173,9 +4173,9 @@
       };
 
       const GAME = {
-        DURATION: 90,
+        DURATION: 120,
         active: false,
-        timeLeft: 90,
+        timeLeft: 120,
         profit: 0,
         boards: 0,
         eventsCleared: 0,
@@ -4284,7 +4284,7 @@
           this.syncHUD(true);
           scheduleResize();
           SFX.resetOk();
-          showToast('🎮 90 秒產線互動挑戰開始！穩定產出並依安規排除突發事件');
+          showToast('🎮 2 分鐘產線互動挑戰開始！穩定產出並依安規排除突發事件');
         },
 
         stop(silent = false) {
@@ -4391,9 +4391,9 @@
           SFX.finish();
 
           let rank = 'B', title = '合格設備技術員', desc = '已掌握基本產線操作，再加快換線與排故反應就能衝上 A 級！', rCls = 'rank-badge';
-          if (this.profit >= 4500 && this.penalties === 0) {
+          if (this.profit >= 6500 && this.penalties === 0) {
             rank = 'S'; title = '王牌自動化工程師'; desc = '零違規、高稼動率，安規與換線節奏堪稱教科書等級！'; rCls = 'rank-badge rank-s';
-          } else if (this.profit >= 2500) {
+          } else if (this.profit >= 3500) {
             rank = 'A'; title = '熟練產線工程師'; desc = '排故迅速且產出穩定，距離零失誤滿分只差一步！';
           } else if (this.profit < 0) {
             rank = 'C'; title = '產線見習生 (待加強安規)'; desc = '違規與碰撞扣款偏高，記得「先清線再調寬、先關門再復歸」！'; rCls = 'rank-badge rank-c';
