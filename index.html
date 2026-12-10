@@ -718,7 +718,53 @@
       padding: 16px;
     }
 
-    #info-modal.open { display: flex; }
+    #info-modal.open,
+    #start-modal.open { display: flex; }
+
+    #start-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(5px);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .start-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .start-choice {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      text-align: left;
+      padding: 14px 13px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: rgba(30, 41, 59, 0.85);
+      color: var(--text-main);
+      cursor: pointer;
+      transition: transform 0.1s, border-color 0.15s, background 0.15s;
+    }
+
+    .start-choice:hover { transform: translateY(-1px); border-color: var(--accent); background: rgba(2, 132, 199, 0.22); }
+    .start-choice.game { border-color: #a855f7; background: rgba(126, 34, 206, 0.22); }
+    .start-choice.game:hover { border-color: #d8b4fe; background: rgba(126, 34, 206, 0.36); }
+    .start-choice-icon { font-size: 22px; line-height: 1; }
+    .start-choice-title { font-size: 14px; font-weight: 800; color: #f8fafc; }
+    .start-choice-desc { font-size: 11.5px; color: #cbd5e1; line-height: 1.45; }
+
+    @media (max-width: 480px) {
+      .start-grid { grid-template-columns: 1fr; }
+    }
 
     .info-card {
       width: 100%;
@@ -778,10 +824,255 @@
       color: #f8fafc;
       font-weight: 800;
     }
+
+    /* ===================================================================== */
+    /* 互動挑戰模式 HUD、音效按鈕與結算彈窗 (單檔零依賴擴充) */
+    /* ===================================================================== */
+    .pill-btn.game-on {
+      background: #4f46e5;
+      border-color: #818cf8;
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(99, 102, 241, 0.45);
+    }
+
+    .pill-btn.sfx-on {
+      background: #0f766e;
+      border-color: #2dd4bf;
+      color: #f0fdfa;
+    }
+
+    .game-hud-bar {
+      display: none;
+      flex-shrink: 0;
+      min-height: 34px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 10px;
+      background: linear-gradient(90deg, rgba(30, 27, 75, 0.96), rgba(15, 23, 42, 0.96));
+      border-bottom: 1px solid #4f46e5;
+      font-size: 11.5px;
+      flex-wrap: wrap;
+    }
+
+    #app[data-game-mode="1"] .game-hud-bar {
+      display: flex;
+    }
+
+    .game-hud-bar.urgent {
+      background: linear-gradient(90deg, rgba(127, 29, 29, 0.92), rgba(30, 27, 75, 0.95));
+      border-bottom-color: #fb7185;
+    }
+
+    .game-mission-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .game-tag {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 5px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .game-tag.normal {
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid #34d399;
+      color: #a7f3d0;
+    }
+
+    .game-tag.urgent {
+      background: #be123c;
+      border: 1px solid #fda4af;
+      color: #ffffff;
+      animation: gamePulse 1.1s infinite;
+    }
+
+    @keyframes gamePulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.65; }
+    }
+
+    .game-mission-text {
+      color: #f1f5f9;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .game-stats {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .game-profit {
+      font-weight: 800;
+      color: #34d399;
+      background: rgba(6, 95, 70, 0.35);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      padding: 2px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .game-profit.neg {
+      color: #fda4af;
+      background: rgba(159, 18, 57, 0.45);
+      border-color: #fb7185;
+    }
+
+    .game-chip {
+      font-weight: 700;
+      color: #7dd3fc;
+      background: rgba(2, 132, 199, 0.22);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      padding: 2px 6px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .game-timer {
+      font-weight: 800;
+      color: #fde68a;
+      background: rgba(180, 83, 9, 0.35);
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      padding: 2px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .game-timer.low {
+      color: #ffffff;
+      background: #be123c;
+      border-color: #fda4af;
+    }
+
+    #game-pop {
+      position: absolute;
+      left: 50%;
+      top: 16px;
+      transform: translateX(-50%) translateY(0);
+      z-index: 22;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      font-weight: 800;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.22s, transform 0.35s;
+      white-space: nowrap;
+    }
+
+    #game-pop.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(-4px);
+    }
+
+    #game-pop.pos {
+      background: rgba(6, 95, 70, 0.94);
+      border: 1px solid #34d399;
+      color: #ecfdf5;
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.35);
+    }
+
+    #game-pop.neg {
+      background: rgba(159, 18, 57, 0.95);
+      border: 1px solid #fb7185;
+      color: #ffe4e6;
+      box-shadow: 0 6px 20px rgba(244, 63, 94, 0.4);
+    }
+
+    #game-result-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 110;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(4px);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #game-result-modal.open { display: flex; }
+
+    .rank-badge {
+      width: 64px;
+      height: 64px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      font-weight: 900;
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #4f46e5, #0284c7);
+      border: 2px solid #7dd3fc;
+      color: #ffffff;
+      box-shadow: 0 8px 24px rgba(56, 189, 248, 0.35);
+    }
+
+    .rank-badge.rank-s {
+      background: linear-gradient(135deg, #d97706, #f59e0b);
+      border-color: #fef08a;
+      color: #fffbeb;
+      box-shadow: 0 8px 24px rgba(245, 158, 11, 0.45);
+    }
+
+    .rank-badge.rank-c {
+      background: linear-gradient(135deg, #9f1239, #e11d48);
+      border-color: #fda4af;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .result-cell {
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+    }
+
+    .result-cell-label {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .result-cell-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 16px;
+      font-weight: 800;
+      margin-top: 3px;
+      color: #f8fafc;
+    }
+
+    .result-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
   </style>
 </head>
 <body>
-  <div id="app" data-mobile-tab="3d" data-jog-mode="0">
+  <div id="app" data-mobile-tab="3d" data-jog-mode="0" data-game-mode="0">
     <!-- 1. 頂部緊湊工具列 -->
     <header class="top-header">
       <div class="header-brand">
@@ -794,7 +1085,9 @@
         <button id="btn-speed" class="pill-btn active-blue" onclick="cycleSpeedMult()">0.5x</button>
         <button id="btn-door" class="pill-btn sto-ok" onclick="toggleDoor()">門:關</button>
         <button id="btn-sto" class="pill-btn sto-ok" onclick="toggleSTO()">🛑 急停</button>
-        <button id="btn-info" class="pill-btn active-blue" onclick="toggleInfoModal()">ℹ 說明</button>
+        <button id="btn-game" class="pill-btn" onclick="toggleGameMode()">🎮 挑戰</button>
+        <button id="btn-sfx" class="pill-btn" onclick="toggleSFX()">🔇 音效</button>
+        <button id="btn-info" class="pill-btn" onclick="toggleInfoModal()">ℹ 說明</button>
       </div>
     </header>
 
@@ -828,11 +1121,26 @@
           <div id="status-speed" class="status-right">160 mm/s</div>
         </div>
 
+        <!-- 90秒互動挑戰 HUD 條 (非挑戰模式自動隱藏) -->
+        <div id="game-hud-bar" class="game-hud-bar">
+          <div class="game-mission-wrap">
+            <span id="game-mission-tag" class="game-tag normal">量產中</span>
+            <span id="game-mission-text" class="game-mission-text">穩定壓合中，隨時注意突發工單與安規排故...</span>
+            <button id="game-quick-ng" class="pill-btn sto-err" style="display:none;padding:2px 7px;font-size:10px;flex-shrink:0;" onclick="armBentPinTest()">↺ 清除 NG</button>
+          </div>
+          <div class="game-stats">
+            <span id="game-profit" class="game-profit">NT$ 0</span>
+            <span id="game-boards" class="game-chip">0片</span>
+            <span id="game-timer" class="game-timer">01:30</span>
+          </div>
+        </div>
+
         <!-- 3D 畫布容器 -->
         <div id="canvas-wrap" class="canvas-wrap">
           <canvas id="gl-canvas"></canvas>
           <div id="label-layer"></div>
           <div id="zoom-badge">100%</div>
+          <div id="game-pop"></div>
           <div id="toast"></div>
         </div>
 
@@ -877,8 +1185,33 @@
     </nav>
   </div>
 
-  <!-- 功能說明彈窗 (啟動預設顯示) -->
-  <div id="info-modal" class="open" onclick="if(event.target===this) toggleInfoModal(false)">
+  <!-- 啟動模式二選一彈窗 (預設顯示) -->
+  <div id="start-modal" class="open">
+    <div class="info-card" role="dialog" aria-modal="true" aria-label="選擇操作模式" style="max-width:500px;">
+      <div class="info-head">
+        <h2>12 軸 PCB 免焊壓接機 3D — 選擇模式</h2>
+      </div>
+      <p class="info-lead" style="margin-bottom:4px;">請選擇進入「自由模擬展示」或「90 秒產線互動挑戰」：</p>
+      <div class="start-grid">
+        <button class="start-choice" onclick="launchMode('sim')">
+          <span class="start-choice-icon">🔧</span>
+          <span class="start-choice-title">單純模擬模式</span>
+          <span class="start-choice-desc">自由檢視 12 軸動作、隨動刀庫換模、F-D 曲線、安全門與單軸點動教學。</span>
+        </button>
+        <button class="start-choice game" onclick="launchMode('game')">
+          <span class="start-choice-icon">🎮</span>
+          <span class="start-choice-title">90 秒挑戰遊戲</span>
+          <span class="start-choice-desc">限時量產並即時排除急單調寬、歪針攔截與安全門 STO 突發事件，結算損益評級。</span>
+        </button>
+      </div>
+      <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+        <button class="pill-btn" onclick="document.getElementById('start-modal').classList.remove('open'); toggleInfoModal(true);">ℹ 先看設備功能說明</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 功能說明彈窗 -->
+  <div id="info-modal" onclick="if(event.target===this) toggleInfoModal(false)">
     <div class="info-card" role="dialog" aria-modal="true" aria-label="設備功能說明">
       <div class="info-head">
         <h2>線上式全自動 PCB 免焊壓接機 — 功能說明</h2>
@@ -893,6 +1226,45 @@
         <li><strong>自動接駁調寬：</strong>獨立輸送龍門銜接產線，壓合時鎖定靜止；軌道自動調寬可快速換線。</li>
         <li><strong>品管與安全：</strong>即時監控「壓力－位移」曲線攔截歪針不良，並具安全門與分區 STO 防護。</li>
       </ul>
+    </div>
+  </div>
+
+  <!-- 90秒挑戰結算戰報彈窗 -->
+  <div id="game-result-modal" onclick="if(event.target===this) closeGameResult()">
+    <div class="info-card" role="dialog" aria-modal="true" aria-label="互動挑戰戰報">
+      <div class="info-head">
+        <h2>🏆 90 秒產線互動挑戰 — 結算戰報</h2>
+        <button class="pill-btn" onclick="closeGameResult()">✕ 關閉</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px;">
+        <div id="res-rank" class="rank-badge">A</div>
+        <div>
+          <div id="res-title" style="font-size:15px;font-weight:800;color:#f8fafc;">熟練產線工程師</div>
+          <div id="res-desc" style="font-size:12px;color:#94a3b8;margin-top:3px;line-height:1.45;">反應迅速且遵守安規，產線稼動率表現穩定！</div>
+        </div>
+      </div>
+      <div class="result-grid">
+        <div class="result-cell">
+          <div class="result-cell-label">淨損益結算</div>
+          <div id="res-profit" class="result-cell-val" style="color:#34d399;">NT$ 0</div>
+        </div>
+        <div class="result-cell">
+          <div class="result-cell-label">完成壓合 PCB</div>
+          <div id="res-boards" class="result-cell-val" style="color:#38bdf8;">0 片</div>
+        </div>
+        <div class="result-cell">
+          <div class="result-cell-label">成功排故 / 換線</div>
+          <div id="res-events" class="result-cell-val" style="color:#fde68a;">0 件</div>
+        </div>
+        <div class="result-cell">
+          <div class="result-cell-label">違規 / 碰撞次數</div>
+          <div id="res-penalties" class="result-cell-val" style="color:#fb7185;">0 次</div>
+        </div>
+      </div>
+      <div class="result-actions">
+        <button class="pill-btn" onclick="closeGameResult(true)">返回模擬器</button>
+        <button class="pill-btn game-on" onclick="restartGameChallenge()">🔄 再挑戰一次</button>
+      </div>
     </div>
   </div>
 
@@ -2241,9 +2613,11 @@
                   btn.textContent = '▶ 繼續';
                   btn.className = 'pill-btn active-blue';
                   showToast(`⚠ F-D 曲線超限攔截：${comp.id} 偵測歪針過載 (${f.toFixed(0)}%)，已急停！`);
+                  if (typeof GAME !== 'undefined') GAME.onBentPinTripped(comp.id);
                   if (STATE.sideTab === 'list') renderSidebar();
                   else drawFDChart();
                 } else if (prog >= 0.98) {
+                  if (STATE.fdStatus !== 'OK' && typeof GAME !== 'undefined') GAME.onPressOk();
                   STATE.fdStatus = 'OK';
                 } else {
                   STATE.fdStatus = 'PRESS';
@@ -2632,6 +3006,7 @@
               if (Math.abs(STATE.pcbLocalZ - unloadZ) < 1) {
                 STATE.pcbPresent = false;
                 STATE.step = 6;
+                if (typeof GAME !== 'undefined') GAME.onBoardDone();
               }
             }
           } else if (STATE.step === 6) {
@@ -2746,6 +3121,7 @@
         setAxis('12 MsAD', beltSpeed, dynTrq('12 MsAD', 4.2, vBeltAct, 0.06));
         setAxis('13 MsAC', STATE.width, dynTrq('13 MsAC', 6.0, vWidth, 0.22));
 
+        if (typeof GAME !== 'undefined') GAME.update(dt);
         updateJogBarUI();
         renderScene();
 
@@ -2795,6 +3171,7 @@
         STATE.collisionAxisId = id;
         showToast(msg);
         triggerJogLimit();
+        if (typeof GAME !== 'undefined') GAME.onCollision(msg);
       }
 
       function setJogAxisValue(id, val) {
@@ -3042,6 +3419,8 @@
         if (e.key === 'Escape') {
           const modal = document.getElementById('info-modal');
           if (modal && modal.classList.contains('open')) window.toggleInfoModal(false);
+          const rmodal = document.getElementById('game-result-modal');
+          if (rmodal && rmodal.classList.contains('open')) window.closeGameResult();
         }
       });
 
@@ -3151,6 +3530,7 @@
         if (STATE.estopLatched || STATE.safetyResetReq) {
           if (STATE.doorOpen) {
             showToast('⚠ 安全門未關閉，禁止復歸安全迴路！請先關門。');
+            if (typeof GAME !== 'undefined') GAME.onIllegalReset();
             return;
           }
           STATE.estopLatched = false;
@@ -3161,6 +3541,7 @@
           updateJogBarUI();
           if (STATE.sideTab === 'ctrl') renderSidebar();
           showToast('✅ 安全迴路已復歸 (Servo ON)，請按「▶ 繼續」恢復自動運轉');
+          if (typeof SFX !== 'undefined') SFX.resetOk();
           return;
         }
         // 拍下全機急停 (E-Stop)
@@ -3176,11 +3557,12 @@
         updateJogBarUI();
         if (STATE.sideTab === 'ctrl') renderSidebar();
         showToast('🛑 急停 E-Stop 觸發：全機 12 軸 STO 斷扭鎖定！');
+        if (typeof SFX !== 'undefined') SFX.alarm();
       };
 
       window.requestWidth = function (mm) {
         if (STATE.stoActive) { showToast('STO 急停中，禁止調寬！'); return; }
-        if (STATE.pcbPresent) { showToast('請先清線再調寬（有板連鎖保護）'); return; }
+        if (STATE.pcbPresent) { showToast('請先清線再調寬（有板連鎖保護）'); if (typeof GAME !== 'undefined') GAME.onIllegalWidth(); return; }
         STATE.targetWidth = clamp(Number(mm), 100, 220);
         STATE.widthPhase = 'OVERSHOOT';
         showToast(`活動軌單側調寬至 ${STATE.targetWidth}mm（前固定軌不動，執行 +4mm 消背隙）`);
@@ -3704,6 +4086,456 @@
         STATE.cam.dist = clamp(rawDist, MIN_DIST, MAX_DIST);
         updateZoomBadge(rawDist <= MIN_DIST || rawDist >= MAX_DIST);
       }, { passive: false });
+
+      // =========================================================================
+      // 9.5 純 Web Audio API 合成音效 (零外部音檔，預設靜音) + 90 秒互動挑戰模組
+      // =========================================================================
+      const SFX = {
+        enabled: false,
+        ctx: null,
+        ensureCtx() {
+          if (!this.enabled) return null;
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            this.ctx = new AC();
+          }
+          if (this.ctx.state === 'suspended') {
+            try { this.ctx.resume(); } catch (_) {}
+          }
+          return this.ctx;
+        },
+        tone(freq, dur, type = 'sine', gainVal = 0.08, delay = 0, endFreq = null) {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const t0 = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, t0);
+          if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, t0 + dur);
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.exponentialRampToValueAtTime(gainVal, t0 + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(t0);
+          osc.stop(t0 + dur + 0.02);
+        },
+        pressOk() {
+          this.tone(740, 0.06, 'triangle', 0.06, 0, 980);
+        },
+        boardDone() {
+          this.tone(880, 0.09, 'sine', 0.08, 0);
+          this.tone(1174, 0.13, 'sine', 0.08, 0.08);
+        },
+        alarm() {
+          this.tone(620, 0.12, 'sawtooth', 0.07, 0);
+          this.tone(480, 0.16, 'sawtooth', 0.07, 0.15);
+        },
+        penalty() {
+          this.tone(210, 0.16, 'sawtooth', 0.09, 0, 120);
+        },
+        resetOk() {
+          this.tone(523, 0.08, 'sine', 0.07, 0);
+          this.tone(784, 0.12, 'sine', 0.07, 0.07);
+        },
+        eventAlert() {
+          this.tone(587, 0.09, 'triangle', 0.08, 0);
+          this.tone(784, 0.11, 'triangle', 0.08, 0.10);
+          this.tone(587, 0.09, 'triangle', 0.07, 0.22);
+        },
+        eventClear() {
+          this.tone(523, 0.08, 'sine', 0.08, 0);
+          this.tone(659, 0.08, 'sine', 0.08, 0.07);
+          this.tone(784, 0.09, 'sine', 0.08, 0.14);
+          this.tone(1046, 0.16, 'sine', 0.09, 0.21);
+        },
+        finish() {
+          this.tone(523, 0.10, 'triangle', 0.09, 0);
+          this.tone(659, 0.10, 'triangle', 0.09, 0.10);
+          this.tone(784, 0.12, 'triangle', 0.09, 0.20);
+          this.tone(1046, 0.28, 'triangle', 0.10, 0.32);
+        }
+      };
+
+      window.toggleSFX = function () {
+        SFX.enabled = !SFX.enabled;
+        const btn = document.getElementById('btn-sfx');
+        btn.textContent = SFX.enabled ? '🔊 音效' : '🔇 音效';
+        btn.className = SFX.enabled ? 'pill-btn sfx-on' : 'pill-btn';
+        if (SFX.enabled) {
+          SFX.resetOk();
+          showToast('🔊 已開啟 Web Audio 機台合成音效');
+        } else {
+          showToast('🔇 已靜音');
+        }
+      };
+
+      const GAME = {
+        DURATION: 90,
+        active: false,
+        timeLeft: 90,
+        profit: 0,
+        boards: 0,
+        eventsCleared: 0,
+        penalties: 0,
+        currentEvent: null,
+        nextEventIn: 10,
+        eventDeck: [],
+        popTimer: null,
+        lastPenaltyAt: 0,
+        lastHudKey: '',
+
+        showPop(text, isPos) {
+          const el = document.getElementById('game-pop');
+          if (!el) return;
+          el.textContent = text;
+          el.className = `show ${isPos ? 'pos' : 'neg'}`;
+          clearTimeout(this.popTimer);
+          this.popTimer = setTimeout(() => { el.className = ''; }, 1350);
+        },
+
+        addProfit(amount, label) {
+          this.profit += amount;
+          const sign = amount >= 0 ? '+' : '-';
+          const fmt = `${sign}NT$${Math.abs(amount).toLocaleString()}`;
+          this.showPop(label ? `${fmt} ${label}` : fmt, amount >= 0);
+          this.syncHUD();
+        },
+
+        refillDeck() {
+          const items = ['WIDTH', 'BENT_PIN', 'DOOR_STO'];
+          for (let i = items.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = items[i]; items[i] = items[j]; items[j] = tmp;
+          }
+          this.eventDeck = items;
+        },
+
+        start() {
+          const smodal = document.getElementById('start-modal');
+          if (smodal) smodal.classList.remove('open');
+          window.toggleInfoModal(false);
+          const rmodal = document.getElementById('game-result-modal');
+          if (rmodal) rmodal.classList.remove('open');
+
+          // 歸零機台安全狀態、換模與板片狀態，並以 1.5x 節奏開跑
+          if (STATE.jogMode) window.toggleJogMode();
+          resetAtcSafe();
+          STATE.estopLatched = false;
+          STATE.doorOpen = false;
+          STATE.safetyResetReq = false;
+          STATE.stoZone = 'NONE';
+          STATE.stoActive = false;
+          STATE.bentPinFault = false;
+          STATE.simBentPin = false;
+          STATE.fdStatus = 'IDLE';
+          STATE.fdSamples = [];
+          STATE.upperPressPos = 0;
+          STATE.lowerPressPos = 0;
+          STATE.pcbPresent = true;
+          STATE.pcbLocalZ = 150;
+          STATE.convZ = 130;
+          STATE.step = 1;
+          STATE.activeCompIdx = 0;
+          STATE.subPhase = -1;
+          PCB_COMPONENTS.forEach(c => c.pressDepth = 0);
+          const clrBtn = document.getElementById('btn-clear-board');
+          if (clrBtn) clrBtn.textContent = '清線';
+
+          // 進入挑戰時自動開啟合成音效 (利用點擊手勢解鎖 Web Audio)
+          if (!SFX.enabled) {
+            SFX.enabled = true;
+            const sBtn = document.getElementById('btn-sfx');
+            if (sBtn) { sBtn.textContent = '🔊 音效'; sBtn.className = 'pill-btn sfx-on'; }
+          }
+
+          STATE.speedMult = 1.5;
+          syncSpeedMultIdx();
+          document.getElementById('btn-speed').textContent = '1.5x';
+
+          const doorBtn = document.getElementById('btn-door');
+          doorBtn.textContent = '門:關';
+          doorBtn.className = 'pill-btn sto-ok';
+          updateSafetyButtonsUI();
+
+          STATE.running = true;
+          const simBtn = document.getElementById('btn-sim');
+          simBtn.textContent = '⏸ 暫停';
+          simBtn.className = 'pill-btn amber';
+
+          this.active = true;
+          this.timeLeft = this.DURATION;
+          this.profit = 0;
+          this.boards = 0;
+          this.eventsCleared = 0;
+          this.penalties = 0;
+          this.currentEvent = null;
+          this.nextEventIn = 10;
+          this.lastHudKey = '';
+          this.refillDeck();
+
+          document.getElementById('app').setAttribute('data-game-mode', '1');
+          const gBtn = document.getElementById('btn-game');
+          gBtn.textContent = '🎮 挑戰中';
+          gBtn.className = 'pill-btn game-on';
+
+          this.syncHUD(true);
+          scheduleResize();
+          SFX.resetOk();
+          showToast('🎮 90 秒產線互動挑戰開始！穩定產出並依安規排除突發事件');
+        },
+
+        stop(silent = false) {
+          this.active = false;
+          this.currentEvent = null;
+          this.lastHudKey = '';
+          STATE.simBentPin = false;
+          document.getElementById('app').setAttribute('data-game-mode', '0');
+          const gBtn = document.getElementById('btn-game');
+          gBtn.textContent = '🎮 挑戰';
+          gBtn.className = 'pill-btn';
+          scheduleResize();
+          if (!silent) showToast('已結束互動挑戰，返回標準展示模擬器');
+        },
+
+        triggerNextEvent() {
+          if (this.eventDeck.length === 0) this.refillDeck();
+          const type = this.eventDeck.pop();
+
+          if (type === 'WIDTH') {
+            const choices = [100, 160, 220].filter(w => Math.abs(w - STATE.width) > 15);
+            const targetW = choices[Math.floor(Math.random() * choices.length)] || 100;
+            this.currentEvent = { type: 'WIDTH', targetW, elapsed: 0 };
+            SFX.eventAlert();
+            showToast(`📦 新急單！請換線調寬至 ${targetW}mm（清線 → 調寬 → 放板 → 繼續）`);
+          } else if (type === 'BENT_PIN') {
+            STATE.simBentPin = true;
+            this.currentEvent = { type: 'BENT_PIN', triggered: false, elapsed: 0 };
+            if (STATE.sideTab !== 'list') window.switchSideTab('list');
+            SFX.eventAlert();
+            showToast('⚠ 預警：下一顆元件疑似歪針！請留意 F-D 曲線攔截並排故');
+          } else if (type === 'DOOR_STO') {
+            this.currentEvent = { type: 'DOOR_STO', elapsed: 0 };
+            if (!STATE.doorOpen) window.toggleDoor();
+            SFX.alarm();
+          }
+          this.syncHUD();
+        },
+
+        completeEvent(bonusMsg) {
+          this.eventsCleared++;
+          this.currentEvent = null;
+          this.nextEventIn = 14 + Math.random() * 5;
+          SFX.eventClear();
+          this.addProfit(800, bonusMsg);
+          this.syncHUD();
+        },
+
+        onPressOk() {
+          SFX.pressOk();
+        },
+
+        onBoardDone() {
+          if (!this.active) return;
+          this.boards++;
+          SFX.boardDone();
+          this.addProfit(1200, '完板出貨');
+        },
+
+        onBentPinTripped() {
+          SFX.alarm();
+          if (!this.active) return;
+          if (this.currentEvent && this.currentEvent.type === 'BENT_PIN') {
+            this.currentEvent.triggered = true;
+            this.syncHUD();
+          }
+        },
+
+        onIllegalReset() {
+          SFX.penalty();
+          if (!this.active) return;
+          const now = performance.now();
+          if (now - this.lastPenaltyAt < 700) return;
+          this.lastPenaltyAt = now;
+          this.penalties++;
+          this.addProfit(-1500, '違規復歸(門未關)');
+        },
+
+        onIllegalWidth() {
+          SFX.penalty();
+          if (!this.active) return;
+          const now = performance.now();
+          if (now - this.lastPenaltyAt < 700) return;
+          this.lastPenaltyAt = now;
+          this.penalties++;
+          this.addProfit(-1000, '未清線硬調寬');
+        },
+
+        onCollision() {
+          SFX.penalty();
+          if (!this.active) return;
+          const now = performance.now();
+          if (now - this.lastPenaltyAt < 900) return;
+          this.lastPenaltyAt = now;
+          this.penalties++;
+          this.addProfit(-2000, '機構碰撞');
+        },
+
+        finish() {
+          this.active = false;
+          this.timeLeft = 0;
+          this.currentEvent = null;
+          if (STATE.running) window.toggleSim();
+          SFX.finish();
+
+          let rank = 'B', title = '合格設備技術員', desc = '已掌握基本產線操作，再加快換線與排故反應就能衝上 A 級！', rCls = 'rank-badge';
+          if (this.profit >= 4500 && this.penalties === 0) {
+            rank = 'S'; title = '王牌自動化工程師'; desc = '零違規、高稼動率，安規與換線節奏堪稱教科書等級！'; rCls = 'rank-badge rank-s';
+          } else if (this.profit >= 2500) {
+            rank = 'A'; title = '熟練產線工程師'; desc = '排故迅速且產出穩定，距離零失誤滿分只差一步！';
+          } else if (this.profit < 0) {
+            rank = 'C'; title = '產線見習生 (待加強安規)'; desc = '違規與碰撞扣款偏高，記得「先清線再調寬、先關門再復歸」！'; rCls = 'rank-badge rank-c';
+          }
+
+          const rBadge = document.getElementById('res-rank');
+          rBadge.textContent = rank;
+          rBadge.className = rCls;
+          document.getElementById('res-title').textContent = title;
+          document.getElementById('res-desc').textContent = desc;
+          const pEl = document.getElementById('res-profit');
+          pEl.textContent = `${this.profit >= 0 ? '+' : '-'}NT$ ${Math.abs(this.profit).toLocaleString()}`;
+          pEl.style.color = this.profit >= 0 ? '#34d399' : '#fb7185';
+          document.getElementById('res-boards').textContent = `${this.boards} 片`;
+          document.getElementById('res-events').textContent = `${this.eventsCleared} 件`;
+          document.getElementById('res-penalties').textContent = `${this.penalties} 次`;
+          document.getElementById('game-result-modal').classList.add('open');
+          this.syncHUD();
+        },
+
+        syncHUD(force = false) {
+          const sec = Math.max(0, Math.ceil(this.timeLeft));
+          const ev = this.currentEvent;
+          const key = `${this.active}|${sec}|${this.profit}|${this.boards}|${ev ? ev.type : ''}|${ev && ev.targetW ? ev.targetW : ''}|${STATE.bentPinFault}`;
+          if (!force && key === this.lastHudKey) return;
+          this.lastHudKey = key;
+
+          const bar = document.getElementById('game-hud-bar');
+          const tag = document.getElementById('game-mission-tag');
+          const txt = document.getElementById('game-mission-text');
+          const ngBtn = document.getElementById('game-quick-ng');
+          const pEl = document.getElementById('game-profit');
+          const bEl = document.getElementById('game-boards');
+          const tEl = document.getElementById('game-timer');
+          if (!bar) return;
+
+          if (!ev) {
+            bar.className = 'game-hud-bar';
+            tag.className = 'game-tag normal';
+            tag.textContent = '量產中';
+            txt.textContent = '穩定壓合中，隨時注意突發工單與安規排故...';
+          } else if (ev.type === 'WIDTH') {
+            bar.className = 'game-hud-bar urgent';
+            tag.className = 'game-tag urgent';
+            tag.textContent = `急單 ${ev.targetW}mm`;
+            txt.textContent = `請換線至 ${ev.targetW}mm：清線 → 調寬 → 放板 → 繼續`;
+          } else if (ev.type === 'BENT_PIN') {
+            bar.className = 'game-hud-bar urgent';
+            tag.className = 'game-tag urgent';
+            tag.textContent = STATE.bentPinFault ? 'NG 攔截' : '歪針預警';
+            txt.textContent = STATE.bentPinFault
+              ? 'F-D 曲線過載停機！請按「清除 NG」→「繼續」'
+              : '壓合偵測中，請觀察右側 F-D 曲線準備排故...';
+          } else if (ev.type === 'DOOR_STO') {
+            bar.className = 'game-hud-bar urgent';
+            tag.className = 'game-tag urgent';
+            tag.textContent = '安全門 STO';
+            txt.textContent = '誤開門觸發 STO！請依序「關門 → ↺ 復歸 → 繼續」';
+          }
+
+          if (ngBtn) ngBtn.style.display = (this.active && STATE.bentPinFault) ? 'inline-block' : 'none';
+
+          const sign = this.profit < 0 ? '-' : '';
+          pEl.textContent = `${sign}NT$ ${Math.abs(this.profit).toLocaleString()}`;
+          pEl.className = this.profit < 0 ? 'game-profit neg' : 'game-profit';
+          bEl.textContent = `${this.boards}片`;
+
+          const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+          const ss = String(sec % 60).padStart(2, '0');
+          tEl.textContent = `${mm}:${ss}`;
+          tEl.className = sec <= 15 ? 'game-timer low' : 'game-timer';
+        },
+
+        update(dt) {
+          if (!this.active) return;
+          this.timeLeft -= dt;
+          if (this.timeLeft <= 0) {
+            this.finish();
+            return;
+          }
+
+          if (!this.currentEvent) {
+            this.nextEventIn -= dt;
+            if (this.nextEventIn <= 0 && this.timeLeft > 12) {
+              this.triggerNextEvent();
+            }
+          } else {
+            const ev = this.currentEvent;
+            ev.elapsed += dt;
+            if (ev.type === 'WIDTH') {
+              if (Math.abs(STATE.width - ev.targetW) < 1 &&
+                  STATE.widthPhase === 'IDLE' &&
+                  STATE.pcbPresent &&
+                  STATE.running) {
+                this.completeEvent('換線完成');
+              }
+            } else if (ev.type === 'BENT_PIN') {
+              // 防止挑戰中誤按側欄取消預約導致 BENT_PIN 永久卡死
+              if (!ev.triggered && !STATE.bentPinFault && !STATE.simBentPin) {
+                STATE.simBentPin = true;
+              }
+              if (ev.triggered && !STATE.bentPinFault && STATE.running) {
+                this.completeEvent('歪針排故完成');
+              }
+            } else if (ev.type === 'DOOR_STO') {
+              if (!STATE.doorOpen && !STATE.safetyResetReq && !STATE.estopLatched && STATE.running) {
+                this.completeEvent('安規復歸完成');
+              }
+            }
+          }
+
+          this.syncHUD();
+        }
+      };
+
+      window.launchMode = function (mode) {
+        const smodal = document.getElementById('start-modal');
+        if (smodal) smodal.classList.remove('open');
+        if (mode === 'game') {
+          GAME.start();
+        } else {
+          GAME.stop(true);
+        }
+      };
+
+      window.toggleGameMode = function () {
+        if (GAME.active) {
+          GAME.stop(false);
+        } else {
+          GAME.start();
+        }
+      };
+
+      window.closeGameResult = function () {
+        const m = document.getElementById('game-result-modal');
+        if (m) m.classList.remove('open');
+        GAME.stop(true);
+      };
+
+      window.restartGameChallenge = function () {
+        GAME.start();
+      };
 
       // =========================================================================
       // 10. 啟動初始化
