@@ -1735,11 +1735,14 @@
         const punchBottomY = UPPER_HOME_PUNCH_BOT_Y - STATE.upperPressPos;
         const uRotRad = (STATE.upperRotDeg * Math.PI) / 180;
 
-        // 固定於滑台的黑色 MsCA 伺服主缸 + 左右雙鍍鉻導柱 (對齊實機照片，不穿出外框 fh=590)
+        // 固定於滑台的黑色 MsCA 伺服主缸 + 雙導套座 + 隨上壓同步上下滑動之左右鍍鉻導柱
         drawPrim(true, ux,      540, pz, 0,0,0, 62, 66, 62, C_BLACK,  '22 MsCA');
         drawPrim(true, ux,      577, pz, 0,0,0, 68, 8,  68, C_SILVER, '22 MsCA');
-        drawPrim(true, ux - 44, 533, pz, 0,0,0, 14, 48, 14, C_CHROME, '22 MsCA'); // 左導柱
-        drawPrim(true, ux + 44, 533, pz, 0,0,0, 14, 48, 14, C_CHROME, '22 MsCA'); // 右導柱
+        drawPrim(true, ux - 44, 513, pz, 0,0,0, 22, 10, 22, C_DARK,   '22 MsCA'); // 左固定導套座
+        drawPrim(true, ux + 44, 513, pz, 0,0,0, 22, 10, 22, C_DARK,   '22 MsCA'); // 右固定導套座
+        const guideCenterY = 506 - STATE.upperPressPos; // 導柱長 112mm，隨 upperPressPos 同步下移滑入導套
+        drawPrim(true, ux - 44, guideCenterY, pz, 0,0,0, 14, 112, 14, C_CHROME, '22 MsCA'); // 左滑動導柱
+        drawPrim(true, ux + 44, guideCenterY, pz, 0,0,0, 14, 112, 14, C_CHROME, '22 MsCA'); // 右滑動導柱
         addLabel('22 MsCA', 'MsCA 上壓', ux, 594, pz);
 
         // 藍色/客製壓頭塊 (依目前夾持模具 T1~T6 變換顏色與尺寸，空座時隱藏)
