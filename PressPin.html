@@ -1634,9 +1634,43 @@
           drawPrim(false, 0, 260, -fd, 0,0,0, fw*2, 20, 14, C_WHITE);
           drawPrim(false, 0, 120,  fd, 0,0,0, fw*2, 20, 14, C_WHITE);
           drawPrim(false, 0, 120, -fd, 0,0,0, fw*2, 20, 14, C_WHITE);
+
+          // 左右兩側「左右對開雙門」安全門（與外框連動顯示：外框關時一併隱藏）
+          const doorTheta = STATE.doorOpenFrac * 1.75; // 最大向外對開 ~100°
+          const doorH = 290, doorW = 320, doorZ = -12, doorMidY = 431;
+          const leafW = doorW * 0.5 - 2;
+          const lockCol = STATE.doorOpen ? [0.96, 0.25, 0.37] : C_GREEN;
+          [-1, 1].forEach(side => {
+            const hx = side * fw;
+            // 中央對開接縫頂部安全門鎖指示開關 (綠=閉鎖 / 紅=開啟)
+            drawPrim(false, hx + side * 6, doorMidY + doorH * 0.5 + 8, doorZ, 0, 0, 0, 14, 16, 26, lockCol);
+            // 兩片對開門扇：後扇 (dirZ=+1, 鉸鏈在 doorZ-doorW/2) 與 前扇 (dirZ=-1, 鉸鏈在 doorZ+doorW/2)
+            [-1, 1].forEach(leaf => {
+              const dirZ = -leaf;
+              const zH = doorZ + leaf * (doorW * 0.5);
+              const ry = side * dirZ * doorTheta;
+              const sinT = Math.sin(doorTheta), cosT = Math.cos(doorTheta);
+              const pt = d => [hx + side * d * sinT, zH + dirZ * d * cosT];
+              // 上下側邊鉸鏈座
+              drawPrim(false, hx, doorMidY + doorH * 0.32, zH, 0, 0, 0, 14, 22, 12, C_DARK);
+              drawPrim(false, hx, doorMidY - doorH * 0.32, zH, 0, 0, 0, 14, 22, 12, C_DARK);
+              // 單片門扇四邊鋁框 (頂桿、底桿、鉸鏈側立柱、中縫側立柱，中央鏤空不遮視線)
+              const [mx, mz] = pt(leafW * 0.5);
+              const [ix, iz] = pt(5);
+              const [ox, oz] = pt(leafW - 5);
+              drawPrim(false, mx, doorMidY + doorH * 0.5 - 5, mz, 0, ry, 0, 10, 10, leafW, C_SILVER);
+              drawPrim(false, mx, doorMidY - doorH * 0.5 + 5, mz, 0, ry, 0, 10, 10, leafW, C_SILVER);
+              drawPrim(false, ix, doorMidY, iz, 0, ry, 0, 10, doorH, 10, C_SILVER);
+              drawPrim(false, ox, doorMidY, oz, 0, ry, 0, 10, doorH, 10, C_SILVER);
+              // 中縫側橘黃垂直把手 (沿門面外法線偏出 9mm)
+              const [bx, bz] = pt(leafW - 14);
+              const outNx = side * cosT, outNz = -dirZ * sinT;
+              drawPrim(false, bx + outNx * 9, doorMidY, bz + outNz * 9, 0, ry, 0, 8, 72, 8, C_AMBER);
+            });
+          });
         }
 
-        // A2b. 左側 (-X) 前端角落常駐傾斜 HMI 觸控操作面板（讓出中央安全門上掀空間，獨立於外框開關）
+        // A2b. 左側 (-X) 前端角落常駐傾斜 HMI 觸控操作面板（獨立於外框開關）
         if (!STATE.showFrame) {
           drawPrim(false, -fw - 4, 175, 232, 0, 0, 0, 12, 350, 12, C_GRAY);
         }
@@ -1644,40 +1678,6 @@
         drawPrim(false, -fw - 44, 375, 232, 0, 0, -0.36, 10, 86, 114, C_DARK);
         drawPrim(false, -fw - 49.2, 376.9, 232, 0, 0, -0.36, 4, 70, 96, C_SCREEN);
         addLabel(null, 'HMI 操作側 (-X)', -fw - 55, 435, 232, 'hmi-tag');
-
-        // A2c. 左右兩側「左右對開雙門」安全門（空心視窗鋁框 + 雙垂直門把 + 鉸鏈 + 綠/紅安全門鎖，隨 門:關/門:開 向外對開）
-        const doorTheta = STATE.doorOpenFrac * 1.75; // 最大向外對開 ~100°
-        const doorH = 290, doorW = 320, doorZ = -12, doorMidY = 431;
-        const leafW = doorW * 0.5 - 2;
-        const lockCol = STATE.doorOpen ? [0.96, 0.25, 0.37] : C_GREEN;
-        [-1, 1].forEach(side => {
-          const hx = side * fw;
-          // 中央對開接縫頂部安全門鎖指示開關 (綠=閉鎖 / 紅=開啟)
-          drawPrim(false, hx + side * 6, doorMidY + doorH * 0.5 + 8, doorZ, 0, 0, 0, 14, 16, 26, lockCol);
-          // 兩片對開門扇：後扇 (dirZ=+1, 鉸鏈在 doorZ-doorW/2) 與 前扇 (dirZ=-1, 鉸鏈在 doorZ+doorW/2)
-          [-1, 1].forEach(leaf => {
-            const dirZ = -leaf;
-            const zH = doorZ + leaf * (doorW * 0.5);
-            const ry = side * dirZ * doorTheta;
-            const sinT = Math.sin(doorTheta), cosT = Math.cos(doorTheta);
-            const pt = d => [hx + side * d * sinT, zH + dirZ * d * cosT];
-            // 上下側邊鉸鏈座
-            drawPrim(false, hx, doorMidY + doorH * 0.32, zH, 0, 0, 0, 14, 22, 12, C_DARK);
-            drawPrim(false, hx, doorMidY - doorH * 0.32, zH, 0, 0, 0, 14, 22, 12, C_DARK);
-            // 單片門扇四邊鋁框 (頂桿、底桿、鉸鏈側立柱、中縫側立柱，中央鏤空不遮視線)
-            const [mx, mz] = pt(leafW * 0.5);
-            const [ix, iz] = pt(5);
-            const [ox, oz] = pt(leafW - 5);
-            drawPrim(false, mx, doorMidY + doorH * 0.5 - 5, mz, 0, ry, 0, 10, 10, leafW, C_SILVER);
-            drawPrim(false, mx, doorMidY - doorH * 0.5 + 5, mz, 0, ry, 0, 10, 10, leafW, C_SILVER);
-            drawPrim(false, ix, doorMidY, iz, 0, ry, 0, 10, doorH, 10, C_SILVER);
-            drawPrim(false, ox, doorMidY, oz, 0, ry, 0, 10, doorH, 10, C_SILVER);
-            // 中縫側橘黃垂直把手 (沿門面外法線偏出 9mm)
-            const [bx, bz] = pt(leafW - 14);
-            const outNx = side * cosT, outNz = -dirZ * sinT;
-            drawPrim(false, bx + outNx * 9, doorMidY, bz + outNz * 9, 0, ry, 0, 8, 72, 8, C_AMBER);
-          });
-        });
 
         // A3. 進出板方向資訊（已移除 3D 箭頭模型）
         const isLR = STATE.flowDir === 'LR';
@@ -3020,6 +3020,10 @@
         STATE.doorOpen = !STATE.doorOpen;
         const btn = document.getElementById('btn-door');
         if (STATE.doorOpen) {
+          if (!STATE.showFrame) {
+            STATE.showFrame = true;
+            document.getElementById('btn-frame').className = 'cam-btn on';
+          }
           STATE.running = false;
           document.getElementById('btn-sim').textContent = '▶ 繼續';
           document.getElementById('btn-sim').className = 'pill-btn active-blue';
