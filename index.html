@@ -1767,12 +1767,14 @@
             drawPrim(false, sx, UPPER_HOME_PUNCH_BOT_Y + 7, magZ, 0,0,0, td.w, 14, td.d, td.col);
           }
         }
-        // 上雙側氣缸滑台 (CY0A) + 銀色 U 型移動勾 (鎖於 MsFC 滑台隨 ux 移動，待機位退至 pz+24 避開旋轉盤，與拉銷錯開不共面)
-        const uHookZ = pz + 24 - STATE.hookExt * 82;
-        drawPrim(false, ux - 34, uMagY + 14, pz - 16, 0,0,0, 10, 12, 82, C_SILVER, '16 MsFC');
-        drawPrim(false, ux + 34, uMagY + 14, pz - 16, 0,0,0, 10, 12, 82, C_SILVER, '16 MsFC');
-        drawPrim(false, ux, uMagY + 4, uHookZ, 0,0,0, 74, 6, 10, C_CHROME); // U型勾橫橋 (Y: 325~331)
-        drawPrim(false, ux, uMagY - 3, uHookZ, 0,0,0, 10, 8, 8,  C_DARK);   // 中央氣壓拉銷 (Y: 317~325, sz=8 不共面)
+        // 上雙側氣缸滑台 (CY0A) + 銀色 U 型移動勾（嚴格位於旋轉法蘭後方 -Z 側 [pz-25 ~ pz-74]，絕不穿過上壓軸與旋轉盤）
+        const uHookZ = pz - 25 - STATE.hookExt * 49;
+        drawPrim(false, ux - 38, uMagY + 8, pz - 42, 0,0,0, 10, 12, 76, C_SILVER, '16 MsFC');
+        drawPrim(false, ux + 38, uMagY + 8, pz - 42, 0,0,0, 10, 12, 76, C_SILVER, '16 MsFC');
+        drawPrim(false, ux - 38, UPPER_HOME_PUNCH_BOT_Y + 13, uHookZ, 0,0,0, 8, 18, 8, C_CHROME); // 左垂臂
+        drawPrim(false, ux + 38, UPPER_HOME_PUNCH_BOT_Y + 13, uHookZ, 0,0,0, 8, 18, 8, C_CHROME); // 右垂臂
+        drawPrim(false, ux, UPPER_HOME_PUNCH_BOT_Y + 7, uHookZ, 0,0,0, 80, 6, 8, C_CHROME);       // U型勾橫橋 (對齊模具高 Y=317)
+        drawPrim(false, ux, UPPER_HOME_PUNCH_BOT_Y + 7, uHookZ + 7, 0,0,0, 10, 8, 6, C_DARK);     // 前伸拉銷 (往 +Z 扣住模具背面)
         if (STATE.atcTransitToolIdx >= 0) {
           const td = TOOL_MAGAZINE[STATE.atcTransitToolIdx];
           drawPrim(false, ux, UPPER_HOME_PUNCH_BOT_Y + 7, pz - STATE.atcToolFrac * 58, 0,0,0, td.w, 14, td.d, td.col);
@@ -1838,12 +1840,14 @@
             drawPrim(false, sx, LOWER_HOME_ANVIL_TOP_Y - 5, magZ, 0,0,0, td.w, 10, td.d, td.col);
           }
         }
-        // 下雙側氣缸滑台 (CY0A) + 銀色 U 型移動勾 (鎖於 MsFD 滑台隨 lx 移動，待機位退至 pz+24 避開旋轉盤，與拉銷錯開不共面)
-        const lHookZ = pz + 24 - STATE.hookExt * 82;
-        drawPrim(false, lx - 34, lMagY - 4, pz - 16, 0,0,0, 10, 12, 82, C_SILVER, '17 MsFD');
-        drawPrim(false, lx + 34, lMagY - 4, pz - 16, 0,0,0, 10, 12, 82, C_SILVER, '17 MsFD');
-        drawPrim(false, lx, lMagY,     lHookZ, 0,0,0, 74, 6, 10, C_CHROME); // 下 U 型勾橫橋 (Y: 160~166)
-        drawPrim(false, lx, lMagY + 6, lHookZ, 0,0,0, 10, 6, 8,  C_DARK);   // 中央拉銷 (Y: 166~172, sz=8 不共面)
+        // 下雙側氣缸滑台 (CY0A) + 銀色 U 型移動勾（嚴格位於下旋轉盤後方 -Z 側 [pz-25 ~ pz-74]，絕不穿過下頂升與旋轉盤）
+        const lHookZ = pz - 25 - STATE.hookExt * 49;
+        drawPrim(false, lx - 38, lMagY - 6, pz - 42, 0,0,0, 10, 12, 76, C_SILVER, '17 MsFD');
+        drawPrim(false, lx + 38, lMagY - 6, pz - 42, 0,0,0, 10, 12, 76, C_SILVER, '17 MsFD');
+        drawPrim(false, lx - 38, LOWER_HOME_ANVIL_TOP_Y - 10, lHookZ, 0,0,0, 8, 16, 8, C_CHROME); // 左立臂
+        drawPrim(false, lx + 38, LOWER_HOME_ANVIL_TOP_Y - 10, lHookZ, 0,0,0, 8, 16, 8, C_CHROME); // 右立臂
+        drawPrim(false, lx, LOWER_HOME_ANVIL_TOP_Y - 5, lHookZ, 0,0,0, 80, 6, 8, C_CHROME);       // 下 U 型勾橫橋 (對齊模具高 Y=170)
+        drawPrim(false, lx, LOWER_HOME_ANVIL_TOP_Y - 5, lHookZ + 7, 0,0,0, 10, 6, 6, C_DARK);     // 前伸拉銷 (往 +Z 扣住模具背面)
         if (STATE.atcTransitToolIdx >= 0) {
           const td = TOOL_MAGAZINE[STATE.atcTransitToolIdx];
           drawPrim(false, lx, LOWER_HOME_ANVIL_TOP_Y - 5, pz - STATE.atcToolFrac * 58, 0,0,0, td.w, 10, td.d, td.col);
