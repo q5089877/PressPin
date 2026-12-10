@@ -1767,14 +1767,19 @@
             drawPrim(false, sx, UPPER_HOME_PUNCH_BOT_Y + 7, magZ, 0,0,0, td.w, 14, td.d, td.col);
           }
         }
-        // 上雙側氣缸滑台 (CY0A) + 銀色 U 型移動勾（待機位 pz-38：距 90° 旋轉模具留 6mm、距刀庫留 15mm 零干涉）
+        // 上雙側氣缸滑台 (CY0A) + 實機圓弧 U 型模具勾（位於上壓頭下方 Y=306，中央鏤空讓壓頭直下穿過不重疊，CYCB 氣壓銷僅於換模時伸出勾取）
         const uHookZ = pz - STATE.hookZOff;
-        drawPrim(false, ux - 38, uMagY + 8, pz - 50, 0,0,0, 10, 12, 84, C_SILVER, '16 MsFC');
-        drawPrim(false, ux + 38, uMagY + 8, pz - 50, 0,0,0, 10, 12, 84, C_SILVER, '16 MsFC');
-        drawPrim(false, ux - 38, UPPER_HOME_PUNCH_BOT_Y + 13, uHookZ, 0,0,0, 8, 18, 8, C_CHROME); // 左垂臂
-        drawPrim(false, ux + 38, UPPER_HOME_PUNCH_BOT_Y + 13, uHookZ, 0,0,0, 8, 18, 8, C_CHROME); // 右垂臂
-        drawPrim(false, ux, UPPER_HOME_PUNCH_BOT_Y + 7, uHookZ, 0,0,0, 80, 6, 8, C_CHROME);       // U型勾橫橋
-        drawPrim(false, ux, UPPER_HOME_PUNCH_BOT_Y + 7, uHookZ + 5, 0,0,0, 10, 8, 6, C_DARK);     // 前伸拉銷
+        const uYokeY = UPPER_HOME_PUNCH_BOT_Y - 4; // 306mm，閃過模具本體 [310~324]
+        const pinEngaged = (STATE.atcPhase >= 2 && STATE.atcPhase <= 7);
+        drawPrim(false, ux - 38, uMagY + 8, pz - 42, 0,0,0, 10, 12, 84, C_SILVER, '16 MsFC');
+        drawPrim(false, ux + 38, uMagY + 8, pz - 42, 0,0,0, 10, 12, 84, C_SILVER, '16 MsFC');
+        // U 型馬蹄鐵拉勾：雙側垂臂 + 45° 斜收臂 + 頂端 CYCB 氣壓拉銷（中央全鏤空讓壓頭通過）
+        drawPrim(false, ux - 38, (uMagY + 8 + uYokeY) * 0.5, uHookZ + 22, 0,0,0, 8, Math.abs(uMagY + 8 - uYokeY), 10, C_CHROME);
+        drawPrim(false, ux + 38, (uMagY + 8 + uYokeY) * 0.5, uHookZ + 22, 0,0,0, 8, Math.abs(uMagY + 8 - uYokeY), 10, C_CHROME);
+        drawPrim(false, ux - 25, uYokeY, uHookZ + 11, 0,  0.72, 0, 34, 5, 10, C_CHROME); // 左斜臂
+        drawPrim(false, ux + 25, uYokeY, uHookZ + 11, 0, -0.72, 0, 34, 5, 10, C_CHROME); // 右斜臂
+        drawPrim(false, ux,      uYokeY, uHookZ,      0, 0,     0, 28, 6, 12, C_CHROME); // 頂點座
+        drawPrim(false, ux,      uYokeY + (pinEngaged ? 8 : 3), uHookZ + 3, 0,0,0, 10, pinEngaged ? 12 : 5, 8, C_DARK); // CYCB 伸縮拉銷
         if (STATE.atcTransitToolIdx >= 0) {
           const td = TOOL_MAGAZINE[STATE.atcTransitToolIdx];
           drawPrim(false, ux, UPPER_HOME_PUNCH_BOT_Y + 7, pz - STATE.atcToolFrac * 68, 0,0,0, td.w, 14, td.d, td.col);
@@ -1840,14 +1845,18 @@
             drawPrim(false, sx, LOWER_HOME_ANVIL_TOP_Y - 5, magZ, 0,0,0, td.w, 10, td.d, td.col);
           }
         }
-        // 下雙側氣缸滑台 (CY0A) + 銀色 U 型移動勾（待機位 pz-38：距 90° 旋轉模具留 6mm、距刀庫留 15mm 零干涉）
+        // 下雙側氣缸滑台 (CY0A) + 實機圓弧 U 型模具勾（位於下頂砧上方 Y=179，中央鏤空讓下頂砧直上穿過不重疊，CYCB 氣壓銷僅於換模時伸出勾取）
         const lHookZ = pz - STATE.hookZOff;
-        drawPrim(false, lx - 38, lMagY - 6, pz - 50, 0,0,0, 10, 12, 84, C_SILVER, '17 MsFD');
-        drawPrim(false, lx + 38, lMagY - 6, pz - 50, 0,0,0, 10, 12, 84, C_SILVER, '17 MsFD');
-        drawPrim(false, lx - 38, LOWER_HOME_ANVIL_TOP_Y - 10, lHookZ, 0,0,0, 8, 16, 8, C_CHROME); // 左立臂
-        drawPrim(false, lx + 38, LOWER_HOME_ANVIL_TOP_Y - 10, lHookZ, 0,0,0, 8, 16, 8, C_CHROME); // 右立臂
-        drawPrim(false, lx, LOWER_HOME_ANVIL_TOP_Y - 5, lHookZ, 0,0,0, 80, 6, 8, C_CHROME);       // 下 U 型勾橫橋
-        drawPrim(false, lx, LOWER_HOME_ANVIL_TOP_Y - 5, lHookZ + 5, 0,0,0, 10, 6, 6, C_DARK);     // 前伸拉銷
+        const lYokeY = LOWER_HOME_ANVIL_TOP_Y + 4; // 179mm，閃過下砧本體 [165~175]
+        drawPrim(false, lx - 38, lMagY - 6, pz - 42, 0,0,0, 10, 12, 84, C_SILVER, '17 MsFD');
+        drawPrim(false, lx + 38, lMagY - 6, pz - 42, 0,0,0, 10, 12, 84, C_SILVER, '17 MsFD');
+        // U 型馬蹄鐵拉勾：雙側立臂 + 45° 斜收臂 + 頂端 CYCB 氣壓拉銷（中央全鏤空讓下頂升通過）
+        drawPrim(false, lx - 38, (lMagY - 6 + lYokeY) * 0.5, lHookZ + 22, 0,0,0, 8, Math.abs(lYokeY - (lMagY - 6)), 10, C_CHROME);
+        drawPrim(false, lx + 38, (lMagY - 6 + lYokeY) * 0.5, lHookZ + 22, 0,0,0, 8, Math.abs(lYokeY - (lMagY - 6)), 10, C_CHROME);
+        drawPrim(false, lx - 25, lYokeY, lHookZ + 11, 0,  0.72, 0, 34, 5, 10, C_CHROME); // 左斜臂
+        drawPrim(false, lx + 25, lYokeY, lHookZ + 11, 0, -0.72, 0, 34, 5, 10, C_CHROME); // 右斜臂
+        drawPrim(false, lx,      lYokeY, lHookZ,      0, 0,     0, 28, 6, 12, C_CHROME); // 頂點座
+        drawPrim(false, lx,      lYokeY - (pinEngaged ? 8 : 3), lHookZ + 3, 0,0,0, 10, pinEngaged ? 12 : 5, 8, C_DARK); // CYCB 伸縮拉銷
         if (STATE.atcTransitToolIdx >= 0) {
           const td = TOOL_MAGAZINE[STATE.atcTransitToolIdx];
           drawPrim(false, lx, LOWER_HOME_ANVIL_TOP_Y - 5, pz - STATE.atcToolFrac * 68, 0,0,0, td.w, 10, td.d, td.col);
