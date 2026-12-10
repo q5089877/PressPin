@@ -2159,9 +2159,9 @@
         drawPrim(false, -255, 148, 255, 0,0,0, 48, 48, 60, C_BLACK, '11 MsFA');
         drawPrim(true,   255, 145, 0, Math.PI*0.5, 0, 0, 15, 480, 15, C_CHROME, '15 MsFB', [12, 2, pressSpin]);
         drawPrim(false,  255, 148, 255, 0,0,0, 48, 48, 60, C_BLACK, '15 MsFB');
-        // 左外側 (-X=-294) 壓合龍門動態滾動大坦克鏈 (隨 STATE.pressZ 即時捲動)
-        drawPrim(false, -294, 128, 0, 0,0,0, 32, 6, 460, C_GRAY); // 拖鏈槽托盤
-        drawDragChain('Z', -294, 136, 22, 160, STATE.pressZ, -1, 390, 26, 10, '11 MsFA');
+        // 右外側 (+X=+294) 壓合龍門動態滾動大坦克鏈 (隨 STATE.pressZ 即時捲動，對齊實機照片右側配置)
+        drawPrim(false, 294, 128, 0, 0,0,0, 32, 6, 460, C_GRAY); // 拖鏈槽托盤
+        drawDragChain('Z', 294, 136, 22, 160, STATE.pressZ, -1, 390, 26, 10, '15 MsFB');
         addLabel('11 MsFA', 'MsFA 壓合龍門', -255, 195, 255);
         addLabel('15 MsFB', 'MsFB (從動)', 255, 195, 255);
 
@@ -2376,10 +2376,10 @@
         // 輸送龍門滑台 + 螺桿螺帽座 (直接咬合於 Y=140 螺桿，不再懸空)
         drawPrim(false, -198, 178, cz, 0,0,0, 24, 34, 300, C_SILVER, '14 MsAA');
         drawPrim(false, -198, 150, cz, 0,0,0, 22, 24, 42,  C_DARK,   '14 MsAA');
-        // 輸送龍門左側動態滾動小坦克鏈 (隨 cz 即時前後捲動)
-        drawDragChain('Z', -222, 132, 13, -180, cz, 1, 400, 14, 7, '14 MsAA');
         drawPrim(false,  198, 178, cz, 0,0,0, 24, 34, 300, C_SILVER, '19 MsAB');
         drawPrim(false,  198, 150, cz, 0,0,0, 22, 24, 42,  C_DARK,   '19 MsAB');
+        // 輸送龍門右側 (+X=+222) 動態滾動小坦克鏈 (隨 cz 即時前後捲動，對齊實機照片右側配置)
+        drawDragChain('Z', 222, 132, 13, -180, cz, 1, 400, 14, 7, '19 MsAB');
         // 輸送機調寬開合動態滾動坦克鏈（沿 X 軸隨 13 MsAC 活動軌開合 100~220mm 同步捲動）
         drawDragChain('X', cz - 148, 158, 10, leftRailX, rightRailX, 1, 285, 12, 6, '13 MsAC');
 
