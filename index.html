@@ -2002,6 +2002,39 @@
         drawSeg(sMove,  yTop, 10, 0, C_GRAY);
       }
 
+      // 垂直動態滾動坦克鏈 (正面中央隨 MsCA 上下同步滾動伸縮)
+      function drawVertDragChain(xPos, zBack, radius, yFixed, yMove, totalLen, width, thick, axisId = null) {
+        const zFront = zBack + radius * 2;
+        const zMid = zBack + radius;
+        const straightSum = Math.max(30, totalLen - Math.PI * radius);
+        const yBend = 0.5 * (yFixed + yMove - straightSum);
+
+        // 前側固定段 (zFront: yFixed -> yBend)
+        const fLen = Math.max(2, yFixed - yBend);
+        drawPrim(false, xPos, (yFixed + yBend) * 0.5, zFront, 0, 0, 0, width, fLen, thick, C_BLACK, axisId);
+        for (let i = 1; i < Math.floor(fLen / 18); i++) {
+          drawPrim(false, xPos, yFixed - i * 18, zFront + thick * 0.35, 0, 0, 0, width * 0.9, 5, 3, C_DARK, axisId);
+        }
+
+        // 內側隨動段 (zBack: yMove -> yBend)
+        const bLen = Math.max(2, yMove - yBend);
+        drawPrim(false, xPos, (yMove + yBend) * 0.5, zBack, 0, 0, 0, width, bLen, thick, C_BLACK, axisId);
+        for (let i = 1; i < Math.floor(bLen / 18); i++) {
+          drawPrim(false, xPos, yMove - i * 18, zBack - thick * 0.35, 0, 0, 0, width * 0.9, 5, 3, C_DARK, axisId);
+        }
+
+        // 底部半圓滾動 U 型彎頭 (5 節弧段)
+        const arcSegs = 5;
+        const arcLinkLen = (Math.PI * radius) / arcSegs + 2.0;
+        for (let i = 0; i < arcSegs; i++) {
+          const theta = Math.PI + ((i + 0.5) / arcSegs) * Math.PI; // PI..2PI (下半圓)
+          const z = zMid + radius * Math.cos(theta);
+          const y = yBend + radius * Math.sin(theta);
+          const tilt = theta - Math.PI * 1.5;
+          drawPrim(false, xPos, y, z, tilt, 0, 0, width, thick, arcLinkLen, (i % 2 === 0) ? C_BLACK : C_DARK, axisId);
+        }
+      }
+
       function renderScene() {
         // 在 rAF 繪製當幀同步執行 Resize，杜絕非同步清空畫布造成黑屏閃爍
         if (needResize) resizeViewport();
@@ -2157,11 +2190,14 @@
         drawPrim(false,  204, 468, pz - 36, 0,0,0, 28,  28, 28, C_SILVER, '16 MsFC'); // 右端聯軸器座
         drawPrim(false,  244, 468, pz - 36, 0,0,0, 52,  34, 34, C_BLACK,  '16 MsFC'); // 右端 MsFC 伺服馬達
         drawPrim(false, ux,   482, pz - 34, 0,0,0, 30,  38, 18, C_SILVER, '16 MsFC'); // 中央螺帽連接塊
-        // 滑台 + 雙線軌綠蓋滑塊 + 正面垂直拖鏈
+        // 滑台 + 雙線軌綠蓋滑塊 + 左右光電限位感測器與不鏽鋼遮光片
         drawPrim(false, ux,      502, pz,      0,0,0, 104, 14, 66, C_SILVER, '16 MsFC');
         drawPrim(false, ux - 36, 494, pz + 22, 0,0,0, 22,  12, 14, C_GREEN,  '16 MsFC');
         drawPrim(false, ux + 36, 494, pz + 22, 0,0,0, 22,  12, 14, C_GREEN,  '16 MsFC');
-        drawPrim(false, ux,      450, pz + 35, 0,0,0, 22,  96, 14, C_BLACK,  '16 MsFC'); // 正面垂直拖鏈
+        drawPrim(false, ux - 44, 484, pz + 32, 0,0,0, 6,   24, 4,  C_CHROME);         // 左遮光片 (Dog)
+        drawPrim(false, ux + 44, 484, pz + 32, 0,0,0, 6,   24, 4,  C_CHROME);         // 右遮光片 (Dog)
+        drawPrim(false, -185,    472, pz + 31, 0,0,0, 14,  10, 8,  C_BLACK);          // 左限位光電開關
+        drawPrim(false,  185,    472, pz + 31, 0,0,0, 14,  10, 8,  C_BLACK);          // 右限位光電開關
         // 背面螺桿正外側 (-Z=-62)：寬不鏽鋼折彎托盤 + 大型動態滾動坦克鏈 (U 型彎頭朝右滾動)
         drawPrim(false, 0, 441, pz - 62, 0,0,0, 430, 5, 36, C_CHROME);                // 寬不鏽鋼托盤
         drawDragChain('X', pz - 62, 448, 24, -182, ux, 1, 415, 24, 9, '16 MsFC');
@@ -2170,6 +2206,10 @@
         // C2. 上壓軸 22 MsCA + 20 MsCB (嚴格從底面 punchBottomY 往上堆疊！)
         const punchBottomY = UPPER_HOME_PUNCH_BOT_Y - STATE.upperPressPos;
         const uRotRad = (STATE.upperRotDeg * Math.PI) / 180;
+
+        // 正面中央隨 MsCA 上下同步滾動之垂直坦克鏈 + 旁掛 MsCB 上旋轉伺服馬達
+        drawVertDragChain(ux + 4, pz + 24, 11, 502, punchBottomY + 72, 235, 20, 7, '22 MsCA');
+        drawPrim(true, ux - 22, punchBottomY + 58, pz + 22, 0, 0, 0, 18, 44, 18, C_BLACK, '20 MsCB'); // MsCB 旋轉馬達
 
         // 固定於滑台的黑色 MsCA 伺服主缸 + 雙導套座 + 隨上壓同步上下滑動之左右鍍鉻導柱
         drawPrim(true, ux,      540, pz, 0,0,0, 62, 66, 62, C_BLACK,  '22 MsCA');
@@ -2340,6 +2380,8 @@
         drawDragChain('Z', -222, 132, 13, -180, cz, 1, 400, 14, 7, '14 MsAA');
         drawPrim(false,  198, 178, cz, 0,0,0, 24, 34, 300, C_SILVER, '19 MsAB');
         drawPrim(false,  198, 150, cz, 0,0,0, 22, 24, 42,  C_DARK,   '19 MsAB');
+        // 輸送帶右側 (活動軌內側 +X) 動態滾動弧形坦克鏈（對應實機照片右下角輸送帶供線拖鏈）
+        drawDragChain('Z', 174, 134, 14, -180, cz, 1, 400, 14, 7, '19 MsAB');
 
         // 固定軌外側 (-X) 不鏽鋼機構護罩（對應實機照片寬銀色不鏽鋼上蓋）
         drawPrim(false, leftRailX - 42, 198, cz, 0,0,0, 56, 26, 286, C_CHROME);
