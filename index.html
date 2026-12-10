@@ -1951,9 +1951,10 @@
               drawPrim(false, m.worldX, botY + comp.contactH * 0.5, m.worldZ, 0, rotY, 0, 30, comp.contactH, 13, C_BLACK);
               drawPrim(false, m.worldX, botY + comp.contactH * 0.58, m.worldZ, 0, rotY, 0, 22, comp.contactH * 0.68, 4.5, C_GOLD);
             } else if (comp.type === 'power') {
-              // 橘色高電流電源端子本體高 contactH
-              drawPrim(false, m.worldX, botY + comp.contactH * 0.5, m.worldZ, 0, rotY, 0, 22, comp.contactH, 16, C_ORANGE);
-              drawPrim(false, m.worldX, botY + comp.contactH - 0.8, m.worldZ, 0, rotY, 0, 10, 1.6, 8, C_GOLD);
+              // 橘色高電流電源端子：橘座高 contactH - 0.8，金色接觸片疊於正上方 [contactH - 0.8, contactH]（消除頂面共面 Z-fighting）
+              const bodyH = Math.max(4, comp.contactH - 0.8);
+              drawPrim(false, m.worldX, botY + bodyH * 0.5, m.worldZ, 0, rotY, 0, 22, bodyH, 16, C_ORANGE);
+              drawPrim(false, m.worldX, botY + bodyH + 0.4, m.worldZ, 0, rotY, 0, 10, 0.8, 8, C_GOLD);
             } else if (comp.type === 'din') {
               // 銀灰 DIN 背板長型連接器
               drawPrim(false, m.worldX, botY + comp.contactH * 0.5, m.worldZ, 0, rotY, 0, 34, comp.contactH, 11, C_SILVER);
