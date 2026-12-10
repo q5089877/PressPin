@@ -793,7 +793,7 @@
         <button id="btn-jog-mode" class="pill-btn" onclick="toggleJogMode()">🎛 點動</button>
         <button id="btn-speed" class="pill-btn active-blue" onclick="cycleSpeedMult()">0.5x</button>
         <button id="btn-door" class="pill-btn sto-ok" onclick="toggleDoor()">門:關</button>
-        <button id="btn-sto" class="pill-btn sto-ok" onclick="toggleSTO()">STO 正常</button>
+        <button id="btn-sto" class="pill-btn sto-ok" onclick="toggleSTO()">🛑 急停</button>
         <button id="btn-info" class="pill-btn active-blue" onclick="toggleInfoModal()">ℹ 說明</button>
       </div>
     </header>
@@ -1085,9 +1085,11 @@
       const STATE = {
         running: true,
         stoActive: false,
-        stoZone: 'NONE', // 'NONE' | 'PRESS' | 'CONV' | 'ALL'
+        stoZone: 'NONE', // 動態衍生：'NONE' | 'PRESS' | 'ALL'
+        estopLatched: false,   // 實體急停蘑菇頭拍下鎖定
+        safetyResetReq: false, // 兩段式安全復歸旗標 (急停或開門後需按 ↺ 復歸才可 Servo ON)
         doorOpen: false,
-        doorOpenFrac: 0, // 0: 門關閉, 1: 門全開 (3D 上掀動畫進度)
+        doorOpenFrac: 0, // 0: 門關閉, 1: 門全開 (3D 對開動畫進度)
         labelMode: 'active', // 'active' (動態+點擊) | 'all' (全顯示) | 'off' (關閉)
         movingTimers: {},
         showFrame: false,
@@ -1670,14 +1672,18 @@
           });
         }
 
-        // A2b. 左側 (-X) 前端角落常駐傾斜 HMI 觸控操作面板（獨立於外框開關）
+        // A2b. 左側 (-X) 前端角落常駐傾斜 HMI 觸控面板 + 黃盒紅菇頭實體急停開關 (可於 3D 直接點擊拍下/復歸)
         if (!STATE.showFrame) {
           drawPrim(false, -fw - 4, 175, 232, 0, 0, 0, 12, 350, 12, C_GRAY);
         }
         drawPrim(false, -fw - 24, 345, 232, 0, 0, -0.28, 32, 10, 10, C_GRAY);
         drawPrim(false, -fw - 44, 375, 232, 0, 0, -0.36, 10, 86, 114, C_DARK);
         drawPrim(false, -fw - 49.2, 376.9, 232, 0, 0, -0.36, 4, 70, 96, C_SCREEN);
-        addLabel(null, 'HMI 操作側 (-X)', -fw - 55, 435, 232, 'hmi-tag');
+        // HMI 旁實體 E-Stop 急停盒 (安全黃盒 + 紅色蘑菇頭，拍下時向內凹陷 5mm)
+        const estopPush = STATE.estopLatched ? 5 : 0;
+        drawPrim(false, -fw - 40, 316, 232, 0, 0, -0.36, 16, 26, 28, [0.96, 0.78, 0.08], 'ESTOP');
+        drawPrim(true,  -fw - 52 + estopPush, 319 - estopPush * 0.35, 232, 0, 0, Math.PI * 0.5 - 0.36, 18, 12, 18, [0.92, 0.14, 0.22], 'ESTOP');
+        addLabel(null, 'HMI + 急停 (-X)', -fw - 55, 435, 232, 'hmi-tag');
 
         // A3. 進出板方向資訊（已移除 3D 箭頭模型）
         const isLR = STATE.flowDir === 'LR';
@@ -2055,11 +2061,31 @@
       }
 
       const PRESS_ZONE_AXES = new Set(['11 MsFA', '15 MsFB', '22 MsCA', '18 MsDA', '16 MsFC', '17 MsFD', '20 MsCB', '21 MsDB']);
+      function getEffectiveStoZone() {
+        if (STATE.estopLatched) return 'ALL';
+        if (STATE.doorOpen) return STATE.jogMode ? 'NONE' : 'PRESS';
+        return 'NONE';
+      }
       function isAxisLockedBySTO(id) {
-        if (STATE.stoZone === 'NONE') return false;
-        if (STATE.stoZone === 'ALL') return true;
+        const z = getEffectiveStoZone();
+        if (z === 'NONE') return false;
+        if (z === 'ALL') return true;
         const inPress = PRESS_ZONE_AXES.has(id) || PRESS_ZONE_AXES.has(mapToMaster(id));
-        return STATE.stoZone === 'PRESS' ? inPress : !inPress;
+        return z === 'PRESS' ? inPress : !inPress;
+      }
+      function updateSafetyButtonsUI() {
+        const btn = document.getElementById('btn-sto');
+        if (!btn) return;
+        if (STATE.estopLatched) {
+          btn.textContent = '↺ 安全復歸';
+          btn.className = 'pill-btn sto-err';
+        } else if (STATE.safetyResetReq) {
+          btn.textContent = '↺ 復歸';
+          btn.className = 'pill-btn amber';
+        } else {
+          btn.textContent = '🛑 急停';
+          btn.className = 'pill-btn sto-ok';
+        }
       }
 
       // 經典 Press-Fit 壓力－位移曲線模型 (0..1 位移 -> 0..100% 力值，含 OK 上下包絡)
@@ -2301,18 +2327,28 @@
         let detailText = STATE.jogMode ? `點動模式 (${flowTag})` : `已暫停 (${flowTag})`;
         let beltSpeed = 0;
 
-        if (STATE.stoZone !== 'NONE') {
-          const zName = STATE.stoZone === 'PRESS' ? '壓合區 STO' : (STATE.stoZone === 'CONV' ? '輸送區 STO' : '全機 STO 急停');
-          stepTitle = `${zName} 鎖定`;
-          detailText = STATE.stoZone === 'ALL' ? '全機安全迴路切斷' : '鎖定區斷扭，非鎖定區仍可點動';
+        STATE.stoZone = getEffectiveStoZone();
+        STATE.stoActive = STATE.stoZone !== 'NONE';
+
+        if (STATE.estopLatched) {
+          stepTitle = '🛑 全機急停 (E-Stop STO)';
+          detailText = STATE.doorOpen ? '請先關閉安全門，再按「↺ 安全復歸」' : '12 軸斷扭鎖定，請按「↺ 安全復歸」';
+          STATE.currentStageSpeed = 0;
+        } else if (STATE.doorOpen && !STATE.jogMode) {
+          stepTitle = '安全門開啟 → 壓合區 STO';
+          detailText = '壓合 8 軸斷扭；切「🎛 點動」可 SLS 0.3x 調機';
+          STATE.currentStageSpeed = 0;
+        } else if (STATE.doorOpen && STATE.jogMode) {
+          stepTitle = '調機模式 (SLS 0.3x 限速)';
+          detailText = '安全門開啟中，僅允許低速手動點動';
+          STATE.currentStageSpeed = 0;
+        } else if (STATE.safetyResetReq) {
+          stepTitle = '待安全復歸 (Servo OFF)';
+          detailText = '請按頂部「↺ 復歸」確認安全迴路後再繼續';
           STATE.currentStageSpeed = 0;
         } else if (STATE.bentPinFault) {
           stepTitle = 'NG 歪針過載停機';
           detailText = 'F-D 曲線突破上限！請點擊側欄「清除 NG」復歸';
-          STATE.currentStageSpeed = 0;
-        } else if (STATE.doorOpen) {
-          stepTitle = '安全門開啟 (調機模式)';
-          detailText = '自動循環鎖定，僅允許 0.3x 低速點動';
           STATE.currentStageSpeed = 0;
         } else if (STATE.running) {
           const effDt = dt * STATE.speedMult;
@@ -3007,8 +3043,9 @@
       });
 
       window.toggleSim = function () {
-        if (STATE.stoZone !== 'NONE') { showToast('分區/全機 STO 鎖定中，請先切回 STO 正常！'); return; }
-        if (STATE.doorOpen) { showToast('安全門開啟中，禁止自動循環（請先關門或改用低速點動）！'); return; }
+        if (STATE.estopLatched) { showToast('全機急停鎖定中，請先按「↺ 安全復歸」！'); return; }
+        if (STATE.doorOpen) { showToast('安全門開啟中，自動循環鎖定（請先關門或切「🎛 點動」低速調機）！'); return; }
+        if (STATE.safetyResetReq) { showToast('請先按「↺ 復歸」確認安全迴路 (Servo ON)，再啟動自動！'); return; }
         if (STATE.bentPinFault) { showToast('歪針 NG 警報未解除，請先點擊「清除 NG」！'); return; }
         STATE.running = !STATE.running;
         const btn = document.getElementById('btn-sim');
@@ -3025,16 +3062,24 @@
             document.getElementById('btn-frame').className = 'cam-btn on';
           }
           STATE.running = false;
+          STATE.safetyResetReq = true;
           document.getElementById('btn-sim').textContent = '▶ 繼續';
           document.getElementById('btn-sim').className = 'pill-btn active-blue';
           btn.textContent = '門:開';
           btn.className = 'pill-btn door-open';
-          showToast('安全門已開啟：自動循環鎖定，僅允許 0.3x 低速調機點動');
+          showToast(STATE.jogMode
+            ? '安全門開啟：調機模式 (SLS 0.3x 安全限速點動)'
+            : '安全門開啟 → 自動觸發壓合區 STO！切「🎛 點動」可 0.3x 調機');
         } else {
           btn.textContent = '門:關';
           btn.className = 'pill-btn sto-ok';
-          showToast('安全門已關閉閉鎖，可恢復自動循環');
+          showToast(STATE.estopLatched
+            ? '安全門已關閉，請按「↺ 安全復歸」解除急停'
+            : '安全門已閉鎖，請按「↺ 復歸」重新 Servo ON 後再繼續');
         }
+        updateSafetyButtonsUI();
+        updateJogBarUI();
+        if (STATE.sideTab === 'ctrl') renderSidebar();
       };
 
       window.armBentPinTest = function () {
@@ -3099,34 +3144,35 @@
       };
 
       window.toggleSTO = function () {
-        const order = ['NONE', 'PRESS', 'CONV', 'ALL'];
-        const next = order[(order.indexOf(STATE.stoZone) + 1) % order.length];
-        STATE.stoZone = next;
-        STATE.stoActive = next !== 'NONE';
-        const btn = document.getElementById('btn-sto');
-        if (next === 'NONE') {
-          btn.textContent = 'STO 正常';
-          btn.className = 'pill-btn sto-ok';
-          showToast('全機 STO 已復歸正常');
-        } else {
-          STATE.running = false;
-          stopJogHold();
-          document.getElementById('btn-sim').textContent = '▶ 繼續';
-          document.getElementById('btn-sim').className = 'pill-btn active-blue';
-          btn.className = 'pill-btn sto-err';
-          if (next === 'PRESS') {
-            btn.textContent = 'STO 壓合';
-            showToast('分區 STO：壓合區 8 軸斷扭鎖定（輸送區仍可點動）');
-          } else if (next === 'CONV') {
-            btn.textContent = 'STO 輸送';
-            showToast('分區 STO：輸送區 4 軸斷扭鎖定（壓合區仍可點動）');
-          } else {
-            btn.textContent = 'STO 全機';
-            showToast('全機 STO 急停：12 軸安全迴路全數斷扭鎖定！');
+        // 兩段式安全復歸邏輯：若目前處於急停或待復歸狀態，嘗試執行 Safety Reset；否則拍下全機急停
+        if (STATE.estopLatched || STATE.safetyResetReq) {
+          if (STATE.doorOpen) {
+            showToast('⚠ 安全門未關閉，禁止復歸安全迴路！請先關門。');
+            return;
           }
+          STATE.estopLatched = false;
+          STATE.safetyResetReq = false;
+          STATE.stoZone = getEffectiveStoZone();
+          STATE.stoActive = false;
+          updateSafetyButtonsUI();
+          updateJogBarUI();
+          if (STATE.sideTab === 'ctrl') renderSidebar();
+          showToast('✅ 安全迴路已復歸 (Servo ON)，請按「▶ 繼續」恢復自動運轉');
+          return;
         }
+        // 拍下全機急停 (E-Stop)
+        STATE.estopLatched = true;
+        STATE.safetyResetReq = true;
+        STATE.running = false;
+        STATE.stoZone = 'ALL';
+        STATE.stoActive = true;
+        stopJogHold();
+        document.getElementById('btn-sim').textContent = '▶ 繼續';
+        document.getElementById('btn-sim').className = 'pill-btn active-blue';
+        updateSafetyButtonsUI();
         updateJogBarUI();
         if (STATE.sideTab === 'ctrl') renderSidebar();
+        showToast('🛑 急停 E-Stop 觸發：全機 12 軸 STO 斷扭鎖定！');
       };
 
       window.requestWidth = function (mm) {
@@ -3636,7 +3682,8 @@
               best = b.id; bestZ = b.z;
             }
           }
-          if (best) window.selectAxis(best);
+          if (best === 'ESTOP') window.toggleSTO();
+          else if (best) window.selectAxis(best);
           else window.selectAxis(null);
         }
         ptrs.delete(e.pointerId);
