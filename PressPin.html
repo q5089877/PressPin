@@ -955,6 +955,22 @@
         { id: '12 MsAD', label: 'MsAD 輸送帶皮帶', unit: 'mm', isRot: false, min: -160, max: 160, contSpeed: 95 }
       ];
 
+      // 6 槽上下刀庫定義 (T1~T6，對應 6 類元件專用模具，X 槽位皆在 MsFC/MsFD 行程 ±115mm 內)
+      const TOOL_MAGAZINE = [
+        { slot: 0, code: 'T1', type: 'header', name: '高腳排針模',   w: 40, d: 16, col: [0.16, 0.56, 0.92] },
+        { slot: 1, code: 'T2', type: 'shroud', name: '框式連接模',   w: 44, d: 20, col: [0.10, 0.74, 0.86] },
+        { slot: 2, code: 'T3', type: 'power',  name: '電源端子模',   w: 34, d: 22, col: [0.95, 0.48, 0.14] },
+        { slot: 3, code: 'T4', type: 'dual',   name: '雙排連接模',   w: 44, d: 20, col: [0.50, 0.46, 0.96] },
+        { slot: 4, code: 'T5', type: 'din',    name: 'DIN背板長模',  w: 48, d: 16, col: [0.18, 0.80, 0.62] },
+        { slot: 5, code: 'T6', type: 'busbar', name: '高流銅排模',   w: 38, d: 20, col: [0.94, 0.68, 0.16] }
+      ];
+      const TOOL_SLOT_X = [-115, -69, -23, 23, 69, 115];
+
+      function getToolIdxForType(type) {
+        const idx = TOOL_MAGAZINE.findIndex(t => t.type === type);
+        return idx >= 0 ? idx : 0;
+      }
+
       // 6 種差異化 Press-fit 元件模板庫（供隨機換板型生成）
       const COMP_TEMPLATES = [
         { type: 'header', prefix: 'J', title: '高腳排針',   hMin: 15.0, hMax: 19.0, fMin: 8.5, fMax: 10.5 },
@@ -1133,6 +1149,14 @@
         fdStatus: 'IDLE', // 'IDLE' | 'PRESS' | 'OK' | 'NG'
         simBentPin: false,
         bentPinFault: false,
+
+        // 上下龍門隨動刀庫 + U 型移動勾 (ATC) 狀態
+        loadedToolIdx: 0,      // 目前夾持於上下快換座的模具索引 (0..5, -1=空座)
+        targetToolIdx: 0,      // 目標換模索引
+        atcPhase: 0,           // 0:無換模, 1:回零, 2:對準舊槽, 3:推出舊模, 4:勾退回, 5:對準新槽, 6:勾伸出, 7:拉出新模
+        atcTransitToolIdx: -1, // 正由移動勾推/拉中之模具索引 (-1=無)
+        hookExt: 0,            // 移動勾伸出比例 (0=待機, 1=伸入刀庫)
+        atcToolFrac: 0,        // 移動中模具位置比例 (0=在快換座 pz, 1=在刀庫 pz-58)
 
         // 單軸點動條狀態
         jogMode: false,
@@ -1712,15 +1736,47 @@
         drawPrim(true, ux + 44, 533, pz, 0,0,0, 14, 48, 14, C_CHROME, '22 MsCA'); // 右導柱
         addLabel('22 MsCA', 'MsCA 上壓', ux, 594, pz);
 
-        // 藍色矩形壓頭塊: [punchBottomY, punchBottomY + 14]
-        drawPrim(false, ux, punchBottomY + 7, pz, 0, uRotRad, 0, 42, 14, 18, C_BLUE, '20 MsCB');
-        // 橘色 20 MsCB 旋轉法蘭: [punchBottomY + 14, punchBottomY + 26]
+        // 藍色/客製壓頭塊 (依目前夾持模具 T1~T6 變換顏色與尺寸，空座時隱藏)
+        if (STATE.loadedToolIdx >= 0) {
+          const td = TOOL_MAGAZINE[STATE.loadedToolIdx];
+          drawPrim(false, ux, punchBottomY + 7, pz, 0, uRotRad, 0, td.w, 14, td.d, td.col, '20 MsCB');
+        }
+        // 橘色 20 MsCB 旋轉法蘭 + T 型槽快換母座: [punchBottomY + 14, punchBottomY + 26]
         drawPrim(true,  ux, punchBottomY + 20, pz, 0, uRotRad, 0, 38, 12, 38, C_AMBER, '20 MsCB');
         // 銀色伸縮主軸: 動態銜接旋轉法蘭頂面 [punchBottomY + 26] 至固定缸體內 [495]，永不脫節
         const uRodBot = punchBottomY + 26;
         const uRodH = Math.max(20, 495 - uRodBot);
         drawPrim(true,  ux, uRodBot + uRodH * 0.5, pz, 0, 0, 0, 24, uRodH, 24, C_CHROME, '22 MsCA');
         addLabel('20 MsCB', `MsCB 上旋轉 (${Math.round(STATE.upperRotDeg)}°)`, ux + 55, punchBottomY + 18, pz);
+
+        // C2b. 上刀庫（固定於 O 型龍門上樑下方，偏移 Z=-58）+ 上 U 型移動勾（隨 MsFC 橫移）
+        const magZ = pz - 58;
+        const uMagY = UPPER_HOME_PUNCH_BOT_Y + 14; // 324mm，對齊 MsCA=0 時快換座高度
+        // 上刀庫橫樑與左右吊臂
+        drawPrim(false, 0, uMagY + 12, magZ, 0,0,0, 300, 8, 28, C_DARK);
+        drawPrim(false, -185, 398, magZ, 0,0,0, 14, 140, 16, C_GRAY);
+        drawPrim(false,  185, 398, magZ, 0,0,0, 14, 140, 16, C_GRAY);
+        for (let i = 0; i < TOOL_MAGAZINE.length; i++) {
+          const sx = TOOL_SLOT_X[i];
+          const td = TOOL_MAGAZINE[i];
+          const inMag = (STATE.loadedToolIdx !== i && STATE.atcTransitToolIdx !== i);
+          // 槽位梳齒隔板 + 在席綠燈 Sensor
+          drawPrim(false, sx - 21, uMagY + 4, magZ, 0,0,0, 4, 16, 26, C_GRAY);
+          drawPrim(false, sx, uMagY + 18, magZ + 12, 0,0,0, 6, 4, 4, inMag ? C_GREEN : C_DARK);
+          if (inMag) {
+            drawPrim(false, sx, UPPER_HOME_PUNCH_BOT_Y + 7, magZ, 0,0,0, td.w, 14, td.d, td.col);
+          }
+        }
+        // 上雙側氣缸滑台 (CY0A) + 銀色 U 型移動勾 (鎖於 MsFC 滑台隨 ux 移動，沿 Z 軸伸縮)
+        const uHookZ = pz + 16 - STATE.hookExt * 74;
+        drawPrim(false, ux - 34, uMagY + 14, pz - 18, 0,0,0, 10, 12, 74, C_SILVER, '16 MsFC');
+        drawPrim(false, ux + 34, uMagY + 14, pz - 18, 0,0,0, 10, 12, 74, C_SILVER, '16 MsFC');
+        drawPrim(false, ux, uMagY + 2, uHookZ, 0,0,0, 74, 6, 10, C_CHROME); // U型勾橫橋
+        drawPrim(false, ux, UPPER_HOME_PUNCH_BOT_Y + 11, uHookZ, 0,0,0, 10, 12, 10, C_DARK); // 中央氣壓拉銷
+        if (STATE.atcTransitToolIdx >= 0) {
+          const td = TOOL_MAGAZINE[STATE.atcTransitToolIdx];
+          drawPrim(false, ux, UPPER_HOME_PUNCH_BOT_Y + 7, pz - STATE.atcToolFrac * 58, 0,0,0, td.w, 14, td.d, td.col);
+        }
 
         // Cognex 視覺相機（透過側掛支架鎖固於上壓主軸上，隨 MsCA 同步上下，含環形補光燈與拍照雷射光束）
         const camY = punchBottomY + 66;
@@ -1753,15 +1809,45 @@
 
         // 下壓固定缸體
         drawPrim(true, lx, 118, pz, 0,0,0, 44, 56, 44, C_DARK, '18 MsDA');
-        // 下頂砧左右支撐臂 (頂面精確 = anvilTopY，中央留凹槽供針腳穿出不干涉)
-        drawPrim(false, lx, anvilTopY - 5, pz, 0, lRotRad, 0, 42, 10, 18, C_CHROME, '21 MsDB');
-        // 21 MsDB 旋轉法蘭: [anvilTopY - 20, anvilTopY - 10]
+        // 下頂砧模具塊 (依目前夾持模具 T1~T6 變換顏色與尺寸，空座時隱藏)
+        if (STATE.loadedToolIdx >= 0) {
+          const td = TOOL_MAGAZINE[STATE.loadedToolIdx];
+          drawPrim(false, lx, anvilTopY - 5, pz, 0, lRotRad, 0, td.w, 10, td.d, td.col, '21 MsDB');
+        }
+        // 21 MsDB 旋轉法蘭 + T 型槽快換座: [anvilTopY - 20, anvilTopY - 10]
         drawPrim(true,  lx, anvilTopY - 15, pz, 0, lRotRad, 0, 38, 10, 38, C_TEAL, '21 MsDB');
         // 下頂升伸縮軸
         const lRodH = Math.max(20, (anvilTopY - 20) - 96);
         drawPrim(true, lx, 96 + lRodH * 0.5, pz, 0,0,0, 22, lRodH, 22, C_CHROME, '18 MsDA');
         addLabel('21 MsDB', `MsDB 下旋轉 (${Math.round(STATE.lowerRotDeg)}°)`, lx + 55, anvilTopY - 14, pz);
         addLabel('18 MsDA', 'MsDA 下頂升', lx, 118, pz + 45);
+
+        // C3b. 下刀庫（黑色梳齒槽位架固定於 O 型龍門下樑側邊，偏移 Z=-58）+ 下 U 型移動勾（隨 MsFD 橫移）
+        const lMagY = LOWER_HOME_ANVIL_TOP_Y - 12; // 163mm，對齊 MsDA=0 時快換座高度
+        drawPrim(false, 0, lMagY - 4, magZ, 0,0,0, 300, 8, 28, C_BLACK);
+        drawPrim(false, -185, 112, magZ, 0,0,0, 14, 96, 16, C_GRAY);
+        drawPrim(false,  185, 112, magZ, 0,0,0, 14, 96, 16, C_GRAY);
+        for (let i = 0; i < TOOL_MAGAZINE.length; i++) {
+          const sx = TOOL_SLOT_X[i];
+          const td = TOOL_MAGAZINE[i];
+          const inMag = (STATE.loadedToolIdx !== i && STATE.atcTransitToolIdx !== i);
+          drawPrim(false, sx - 21, lMagY + 3, magZ, 0,0,0, 4, 12, 26, C_DARK);
+          // 槽底在席綠燈 Sensor（對應實機照片槽底綠燈）
+          drawPrim(false, sx, lMagY - 10, magZ + 12, 0,0,0, 6, 4, 4, inMag ? C_GREEN : C_DARK);
+          if (inMag) {
+            drawPrim(false, sx, LOWER_HOME_ANVIL_TOP_Y - 5, magZ, 0,0,0, td.w, 10, td.d, td.col);
+          }
+        }
+        // 下雙側氣缸滑台 (CY0A) + 銀色 U 型移動勾 (鎖於 MsFD 滑台隨 lx 移動，沿 Z 軸伸縮)
+        const lHookZ = pz + 16 - STATE.hookExt * 74;
+        drawPrim(false, lx - 34, lMagY - 4, pz - 18, 0,0,0, 10, 12, 74, C_SILVER, '17 MsFD');
+        drawPrim(false, lx + 34, lMagY - 4, pz - 18, 0,0,0, 10, 12, 74, C_SILVER, '17 MsFD');
+        drawPrim(false, lx, lMagY + 6, lHookZ, 0,0,0, 74, 6, 10, C_CHROME); // 下 U 型勾橫橋
+        drawPrim(false, lx, LOWER_HOME_ANVIL_TOP_Y - 8, lHookZ, 0,0,0, 10, 10, 10, C_DARK); // 中央拉銷
+        if (STATE.atcTransitToolIdx >= 0) {
+          const td = TOOL_MAGAZINE[STATE.atcTransitToolIdx];
+          drawPrim(false, lx, LOWER_HOME_ANVIL_TOP_Y - 5, pz - STATE.atcToolFrac * 58, 0,0,0, td.w, 10, td.d, td.col);
+        }
 
         // D. 輸送龍門驅動組 (14 MsAA / 19 MsAB，鎖固於側掛承台 Y=128 上之 BK/BF 軸承座 + 細螺桿 + 馬達)
         const convSpin = (STATE.convZ / 7) * Math.PI * 2;
@@ -2265,7 +2351,101 @@
             const m = getCompMetrics(comp);
             const touchPos = UPPER_HOME_PUNCH_BOT_Y - m.compTopY_start;
             const targetPos = UPPER_HOME_PUNCH_BOT_Y - m.compTopY_end;
+            const reqToolIdx = getToolIdxForType(comp.type);
 
+            // 若目前模具與本顆元件不符，觸發上下同步自動換模 (ATC)
+            if (STATE.atcPhase === 0 && STATE.subPhase === -1 && STATE.loadedToolIdx !== reqToolIdx) {
+              STATE.targetToolIdx = reqToolIdx;
+              STATE.atcPhase = 1;
+            }
+
+            if (STATE.atcPhase > 0) {
+              const hookSpd = 2.6;
+              const targetTool = TOOL_MAGAZINE[STATE.targetToolIdx];
+              stepTitle = `3. 自動換模 → ${targetTool.code} ${targetTool.name}`;
+              if (STATE.atcPhase === 1) {
+                // 換模前置：上下壓退至 0mm (對齊刀庫高度) + 旋轉歸 0° (T型槽正對刀庫)
+                detailText = '換模前置：壓缸回零 0mm / 旋轉歸 0°';
+                STATE.currentStageSpeed = vRam * 2.5;
+                STATE.upperPressPos = moveToward(STATE.upperPressPos, 0, effDt * vRam * 2.8);
+                STATE.lowerPressPos = moveToward(STATE.lowerPressPos, 0, effDt * vRam * 2.5);
+                STATE.upperRotDeg = moveToward(STATE.upperRotDeg, 0, effDt * 180);
+                STATE.lowerRotDeg = moveToward(STATE.lowerRotDeg, 0, effDt * 180);
+                if (STATE.upperPressPos < 0.3 && STATE.lowerPressPos < 0.3 &&
+                    STATE.upperRotDeg < 0.5 && STATE.lowerRotDeg < 0.5) {
+                  STATE.upperPressPos = 0; STATE.lowerPressPos = 0;
+                  STATE.upperRotDeg = 0; STATE.lowerRotDeg = 0;
+                  STATE.atcPhase = STATE.loadedToolIdx >= 0 ? 2 : 5;
+                }
+              } else if (STATE.atcPhase === 2) {
+                // 橫移對準舊模空槽位
+                const oldX = TOOL_SLOT_X[STATE.loadedToolIdx];
+                detailText = `歸還舊模 ${TOOL_MAGAZINE[STATE.loadedToolIdx].code}：橫移對準空槽`;
+                STATE.currentStageSpeed = vPressG;
+                STATE.upperX = moveToward(STATE.upperX, oldX, effDt * vPressG);
+                STATE.lowerX = moveToward(STATE.lowerX, oldX, effDt * vPressG);
+                if (Math.abs(STATE.upperX - oldX) < 0.5 && Math.abs(STATE.lowerX - oldX) < 0.5) {
+                  STATE.atcTransitToolIdx = STATE.loadedToolIdx;
+                  STATE.loadedToolIdx = -1;
+                  STATE.atcToolFrac = 0;
+                  STATE.atcPhase = 3;
+                }
+              } else if (STATE.atcPhase === 3) {
+                // 移動勾將舊模推回刀庫槽位
+                detailText = `U型移動勾推出舊模入槽 (${TOOL_MAGAZINE[STATE.atcTransitToolIdx].code})`;
+                STATE.currentStageSpeed = 120;
+                STATE.hookExt = moveToward(STATE.hookExt, 1, effDt * hookSpd);
+                STATE.atcToolFrac = STATE.hookExt;
+                if (STATE.hookExt >= 0.99) {
+                  STATE.hookExt = 1;
+                  STATE.atcTransitToolIdx = -1; // 舊模已歸槽，槽位綠燈亮
+                  STATE.atcPhase = 4;
+                }
+              } else if (STATE.atcPhase === 4) {
+                // 移動勾脫勾退回待機位
+                detailText = '舊模入槽鎖定，移動勾退回待機';
+                STATE.currentStageSpeed = 120;
+                STATE.hookExt = moveToward(STATE.hookExt, 0, effDt * hookSpd);
+                if (STATE.hookExt <= 0.01) {
+                  STATE.hookExt = 0;
+                  STATE.atcPhase = 5;
+                }
+              } else if (STATE.atcPhase === 5) {
+                // 橫移選取新模槽位
+                const newX = TOOL_SLOT_X[STATE.targetToolIdx];
+                detailText = `橫移選模：對準 ${targetTool.code} 槽位`;
+                STATE.currentStageSpeed = vPressG;
+                STATE.upperX = moveToward(STATE.upperX, newX, effDt * vPressG);
+                STATE.lowerX = moveToward(STATE.lowerX, newX, effDt * vPressG);
+                if (Math.abs(STATE.upperX - newX) < 0.5 && Math.abs(STATE.lowerX - newX) < 0.5) {
+                  STATE.atcPhase = 6;
+                }
+              } else if (STATE.atcPhase === 6) {
+                // 移動勾伸出勾取新模
+                detailText = `U型移動勾伸出勾取 ${targetTool.code}`;
+                STATE.currentStageSpeed = 120;
+                STATE.hookExt = moveToward(STATE.hookExt, 1, effDt * hookSpd);
+                if (STATE.hookExt >= 0.99) {
+                  STATE.hookExt = 1;
+                  STATE.atcTransitToolIdx = STATE.targetToolIdx;
+                  STATE.atcToolFrac = 1;
+                  STATE.atcPhase = 7;
+                }
+              } else if (STATE.atcPhase === 7) {
+                // 移動勾將新模拉出至 T 型槽快換座鎖緊
+                detailText = `拉出 ${targetTool.code} 至快換座夾緊到位`;
+                STATE.currentStageSpeed = 120;
+                STATE.hookExt = moveToward(STATE.hookExt, 0, effDt * hookSpd);
+                STATE.atcToolFrac = STATE.hookExt;
+                if (STATE.hookExt <= 0.01) {
+                  STATE.hookExt = 0;
+                  STATE.loadedToolIdx = STATE.targetToolIdx;
+                  STATE.atcTransitToolIdx = -1;
+                  STATE.atcPhase = 0;
+                  STATE.subPhase = -1;
+                }
+              }
+            } else {
             stepTitle = `3. 壓合 ${comp.id} (${comp.angle}°/H${comp.contactH}mm)`;
             detailText = STATE.subPhase === -1 ? 'Cognex 視覺拍照 (偏心補償)' : '輸送鎖定 | 壓合對位';
 
@@ -2331,9 +2511,10 @@
               STATE.timer -= effDt;
               if (STATE.timer <= 0) STATE.subPhase = 4;
             } else if (STATE.subPhase === 4) {
-              // 5) 兩段退位：元件間上壓僅退至動態 Standby，全板最後一顆才退回原點 0；下頂升一律全退 0 防掃斷板底針腳
+              // 5) 兩段退位：若下一顆同模具僅退至動態 Standby；若需換模或最後一顆則全退原點 0mm
               const isLastComp = STATE.activeCompIdx >= PCB_COMPONENTS.length - 1;
-              const upperRetractTarget = isLastComp ? 0 : getDynamicStandbyPos();
+              const nextNeedsAtc = !isLastComp && (getToolIdxForType(PCB_COMPONENTS[STATE.activeCompIdx + 1].type) !== STATE.loadedToolIdx);
+              const upperRetractTarget = (isLastComp || nextNeedsAtc) ? 0 : getDynamicStandbyPos();
               STATE.currentStageSpeed = vRam * 2.5;
               STATE.upperPressPos = moveToward(STATE.upperPressPos, upperRetractTarget, effDt * vRam * 2.8);
               STATE.lowerPressPos = moveToward(STATE.lowerPressPos, 0, effDt * vRam * 2.5);
@@ -2347,6 +2528,7 @@
                   STATE.step = 4;
                 }
               }
+            }
             }
           } else if (STATE.step === 4) {
             stepTitle = '4. 壓合龍門退避';
@@ -3065,8 +3247,19 @@
 
       let activeSliderKey = null;
 
+      function resetAtcSafe() {
+        if (STATE.atcTransitToolIdx >= 0 && STATE.loadedToolIdx < 0) {
+          STATE.loadedToolIdx = STATE.atcTransitToolIdx;
+        }
+        STATE.atcPhase = 0;
+        STATE.atcTransitToolIdx = -1;
+        STATE.hookExt = 0;
+        STATE.atcToolFrac = 0;
+      }
+
       window.randomizePcbNow = function () {
         if (STATE.stoZone !== 'NONE') { showToast('STO 鎖定中！'); return; }
+        resetAtcSafe();
         STATE.upperPressPos = 0;
         STATE.lowerPressPos = 0;
         STATE.subPhase = -1;
@@ -3170,6 +3363,21 @@
           if (fdSub) fdSub.textContent = STATE.fdCompLabel;
           drawFDChart();
 
+          const toolEl = document.getElementById('loaded-tool-readout');
+          if (toolEl) {
+            if (STATE.atcTransitToolIdx >= 0) {
+              toolEl.textContent = `換模中: ${TOOL_MAGAZINE[STATE.atcTransitToolIdx].code}`;
+              toolEl.style.color = '#fde68a';
+            } else if (STATE.loadedToolIdx >= 0) {
+              const td = TOOL_MAGAZINE[STATE.loadedToolIdx];
+              toolEl.textContent = `模具 ${td.code} ${td.name}`;
+              toolEl.style.color = '#38bdf8';
+            } else {
+              toolEl.textContent = '模具 空座';
+              toolEl.style.color = '#94a3b8';
+            }
+          }
+
           const cxEl = document.getElementById('pcb-center-readout');
           if (cxEl) cxEl.textContent = `中心 X=${getPcbCenterX().toFixed(0)}mm`;
           PCB_COMPONENTS.forEach((c, idx) => {
@@ -3248,7 +3456,7 @@
                 </div>
               </div>
               <div style="font-size:10px;color:#94a3b8;margin-bottom:4px;display:flex;justify-content:space-between;">
-                <span>6 類元件 · 3~6 顆防重疊隨機生成</span>
+                <span id="loaded-tool-readout" style="color:#38bdf8;font-weight:700;">模具 T1 高腳排針模</span>
                 <span id="pcb-center-readout">中心 X=${getPcbCenterX().toFixed(0)}mm</span>
               </div>
               ${PCB_COMPONENTS.map((c, idx) => {
