@@ -1153,10 +1153,10 @@
         // 上下龍門隨動刀庫 + U 型移動勾 (ATC) 狀態
         loadedToolIdx: 0,      // 目前夾持於上下快換座的模具索引 (0..5, -1=空座)
         targetToolIdx: 0,      // 目標換模索引
-        atcPhase: 0,           // 0:無換模, 1:回零, 2:對準舊槽, 3:推出舊模, 4:勾退回, 5:對準新槽, 6:勾伸出, 7:拉出新模
+        atcPhase: 0,           // 0:無換模, 1:回零, 2:對準舊槽, 3:推出舊模, 4:勾退回待機, 5:對準新槽, 6:勾伸出, 7:拉出新模, 8:脫勾退回待機
         atcTransitToolIdx: -1, // 正由移動勾推/拉中之模具索引 (-1=無)
-        hookExt: 0,            // 移動勾伸出比例 (0=待機, 1=伸入刀庫)
-        atcToolFrac: 0,        // 移動中模具位置比例 (0=在快換座 pz, 1=在刀庫 pz-58)
+        hookZOff: 38,          // 移動勾 Z 偏移量 (38=待機安全位避開90°旋轉與刀庫; 18=快換座咬合; 84=刀庫咬合)
+        atcToolFrac: 0,        // 移動中模具位置比例 (0=在快換座 pz, 1=在刀庫 pz-68)
 
         // 單軸點動條狀態
         jogMode: false,
@@ -1749,8 +1749,8 @@
         drawPrim(true,  ux, uRodBot + uRodH * 0.5, pz, 0, 0, 0, 24, uRodH, 24, C_CHROME, '22 MsCA');
         addLabel('20 MsCB', `MsCB 上旋轉 (${Math.round(STATE.upperRotDeg)}°)`, ux + 55, punchBottomY + 18, pz);
 
-        // C2b. 上刀庫（固定於 O 型龍門上樑下方，偏移 Z=-58）+ 上 U 型移動勾（隨 MsFC 橫移）
-        const magZ = pz - 58;
+        // C2b. 上刀庫（固定於 O 型龍門上樑下方，偏移 Z=-68）+ 上 U 型移動勾（隨 MsFC 橫移）
+        const magZ = pz - 68;
         const uMagY = UPPER_HOME_PUNCH_BOT_Y + 14; // 324mm，對齊 MsCA=0 時快換座高度
         // 上刀庫橫樑與左右吊臂
         drawPrim(false, 0, uMagY + 12, magZ, 0,0,0, 300, 8, 28, C_DARK);
@@ -1767,17 +1767,17 @@
             drawPrim(false, sx, UPPER_HOME_PUNCH_BOT_Y + 7, magZ, 0,0,0, td.w, 14, td.d, td.col);
           }
         }
-        // 上雙側氣缸滑台 (CY0A) + 銀色 U 型移動勾（嚴格位於旋轉法蘭後方 -Z 側 [pz-25 ~ pz-74]，絕不穿過上壓軸與旋轉盤）
-        const uHookZ = pz - 25 - STATE.hookExt * 49;
-        drawPrim(false, ux - 38, uMagY + 8, pz - 42, 0,0,0, 10, 12, 76, C_SILVER, '16 MsFC');
-        drawPrim(false, ux + 38, uMagY + 8, pz - 42, 0,0,0, 10, 12, 76, C_SILVER, '16 MsFC');
+        // 上雙側氣缸滑台 (CY0A) + 銀色 U 型移動勾（待機位 pz-38：距 90° 旋轉模具留 6mm、距刀庫留 15mm 零干涉）
+        const uHookZ = pz - STATE.hookZOff;
+        drawPrim(false, ux - 38, uMagY + 8, pz - 50, 0,0,0, 10, 12, 84, C_SILVER, '16 MsFC');
+        drawPrim(false, ux + 38, uMagY + 8, pz - 50, 0,0,0, 10, 12, 84, C_SILVER, '16 MsFC');
         drawPrim(false, ux - 38, UPPER_HOME_PUNCH_BOT_Y + 13, uHookZ, 0,0,0, 8, 18, 8, C_CHROME); // 左垂臂
         drawPrim(false, ux + 38, UPPER_HOME_PUNCH_BOT_Y + 13, uHookZ, 0,0,0, 8, 18, 8, C_CHROME); // 右垂臂
-        drawPrim(false, ux, UPPER_HOME_PUNCH_BOT_Y + 7, uHookZ, 0,0,0, 80, 6, 8, C_CHROME);       // U型勾橫橋 (對齊模具高 Y=317)
-        drawPrim(false, ux, UPPER_HOME_PUNCH_BOT_Y + 7, uHookZ + 7, 0,0,0, 10, 8, 6, C_DARK);     // 前伸拉銷 (往 +Z 扣住模具背面)
+        drawPrim(false, ux, UPPER_HOME_PUNCH_BOT_Y + 7, uHookZ, 0,0,0, 80, 6, 8, C_CHROME);       // U型勾橫橋
+        drawPrim(false, ux, UPPER_HOME_PUNCH_BOT_Y + 7, uHookZ + 5, 0,0,0, 10, 8, 6, C_DARK);     // 前伸拉銷
         if (STATE.atcTransitToolIdx >= 0) {
           const td = TOOL_MAGAZINE[STATE.atcTransitToolIdx];
-          drawPrim(false, ux, UPPER_HOME_PUNCH_BOT_Y + 7, pz - STATE.atcToolFrac * 58, 0,0,0, td.w, 14, td.d, td.col);
+          drawPrim(false, ux, UPPER_HOME_PUNCH_BOT_Y + 7, pz - STATE.atcToolFrac * 68, 0,0,0, td.w, 14, td.d, td.col);
         }
 
         // Cognex 視覺相機（透過側掛支架鎖固於上壓主軸上，隨 MsCA 同步上下，含環形補光燈與拍照雷射光束）
@@ -1840,17 +1840,17 @@
             drawPrim(false, sx, LOWER_HOME_ANVIL_TOP_Y - 5, magZ, 0,0,0, td.w, 10, td.d, td.col);
           }
         }
-        // 下雙側氣缸滑台 (CY0A) + 銀色 U 型移動勾（嚴格位於下旋轉盤後方 -Z 側 [pz-25 ~ pz-74]，絕不穿過下頂升與旋轉盤）
-        const lHookZ = pz - 25 - STATE.hookExt * 49;
-        drawPrim(false, lx - 38, lMagY - 6, pz - 42, 0,0,0, 10, 12, 76, C_SILVER, '17 MsFD');
-        drawPrim(false, lx + 38, lMagY - 6, pz - 42, 0,0,0, 10, 12, 76, C_SILVER, '17 MsFD');
+        // 下雙側氣缸滑台 (CY0A) + 銀色 U 型移動勾（待機位 pz-38：距 90° 旋轉模具留 6mm、距刀庫留 15mm 零干涉）
+        const lHookZ = pz - STATE.hookZOff;
+        drawPrim(false, lx - 38, lMagY - 6, pz - 50, 0,0,0, 10, 12, 84, C_SILVER, '17 MsFD');
+        drawPrim(false, lx + 38, lMagY - 6, pz - 50, 0,0,0, 10, 12, 84, C_SILVER, '17 MsFD');
         drawPrim(false, lx - 38, LOWER_HOME_ANVIL_TOP_Y - 10, lHookZ, 0,0,0, 8, 16, 8, C_CHROME); // 左立臂
         drawPrim(false, lx + 38, LOWER_HOME_ANVIL_TOP_Y - 10, lHookZ, 0,0,0, 8, 16, 8, C_CHROME); // 右立臂
-        drawPrim(false, lx, LOWER_HOME_ANVIL_TOP_Y - 5, lHookZ, 0,0,0, 80, 6, 8, C_CHROME);       // 下 U 型勾橫橋 (對齊模具高 Y=170)
-        drawPrim(false, lx, LOWER_HOME_ANVIL_TOP_Y - 5, lHookZ + 7, 0,0,0, 10, 6, 6, C_DARK);     // 前伸拉銷 (往 +Z 扣住模具背面)
+        drawPrim(false, lx, LOWER_HOME_ANVIL_TOP_Y - 5, lHookZ, 0,0,0, 80, 6, 8, C_CHROME);       // 下 U 型勾橫橋
+        drawPrim(false, lx, LOWER_HOME_ANVIL_TOP_Y - 5, lHookZ + 5, 0,0,0, 10, 6, 6, C_DARK);     // 前伸拉銷
         if (STATE.atcTransitToolIdx >= 0) {
           const td = TOOL_MAGAZINE[STATE.atcTransitToolIdx];
-          drawPrim(false, lx, LOWER_HOME_ANVIL_TOP_Y - 5, pz - STATE.atcToolFrac * 58, 0,0,0, td.w, 10, td.d, td.col);
+          drawPrim(false, lx, LOWER_HOME_ANVIL_TOP_Y - 5, pz - STATE.atcToolFrac * 68, 0,0,0, td.w, 10, td.d, td.col);
         }
 
         // D. 輸送龍門驅動組 (14 MsAA / 19 MsAB，鎖固於側掛承台 Y=128 上之 BK/BF 軸承座 + 細螺桿 + 馬達)
@@ -2364,7 +2364,7 @@
             }
 
             if (STATE.atcPhase > 0) {
-              const hookSpd = 2.6;
+              const hookSpd = 175; // mm/s
               const targetTool = TOOL_MAGAZINE[STATE.targetToolIdx];
               stepTitle = `3. 自動換模 → ${targetTool.code} ${targetTool.name}`;
               if (STATE.atcPhase === 1) {
@@ -2375,6 +2375,7 @@
                 STATE.lowerPressPos = moveToward(STATE.lowerPressPos, 0, effDt * vRam * 2.5);
                 STATE.upperRotDeg = moveToward(STATE.upperRotDeg, 0, effDt * 180);
                 STATE.lowerRotDeg = moveToward(STATE.lowerRotDeg, 0, effDt * 180);
+                STATE.hookZOff = moveToward(STATE.hookZOff, 38, effDt * hookSpd);
                 if (STATE.upperPressPos < 0.3 && STATE.lowerPressPos < 0.3 &&
                     STATE.upperRotDeg < 0.5 && STATE.lowerRotDeg < 0.5) {
                   STATE.upperPressPos = 0; STATE.lowerPressPos = 0;
@@ -2382,36 +2383,40 @@
                   STATE.atcPhase = STATE.loadedToolIdx >= 0 ? 2 : 5;
                 }
               } else if (STATE.atcPhase === 2) {
-                // 橫移對準舊模空槽位
+                // 橫移對準舊模空槽位 + 移動勾前伸咬合舊模 (hookZOff: 38 -> 18)
                 const oldX = TOOL_SLOT_X[STATE.loadedToolIdx];
-                detailText = `歸還舊模 ${TOOL_MAGAZINE[STATE.loadedToolIdx].code}：橫移對準空槽`;
+                detailText = `歸還舊模 ${TOOL_MAGAZINE[STATE.loadedToolIdx].code}：對準空槽`;
                 STATE.currentStageSpeed = vPressG;
                 STATE.upperX = moveToward(STATE.upperX, oldX, effDt * vPressG);
                 STATE.lowerX = moveToward(STATE.lowerX, oldX, effDt * vPressG);
                 if (Math.abs(STATE.upperX - oldX) < 0.5 && Math.abs(STATE.lowerX - oldX) < 0.5) {
-                  STATE.atcTransitToolIdx = STATE.loadedToolIdx;
-                  STATE.loadedToolIdx = -1;
-                  STATE.atcToolFrac = 0;
-                  STATE.atcPhase = 3;
+                  STATE.hookZOff = moveToward(STATE.hookZOff, 18, effDt * hookSpd);
+                  if (Math.abs(STATE.hookZOff - 18) < 0.5) {
+                    STATE.hookZOff = 18;
+                    STATE.atcTransitToolIdx = STATE.loadedToolIdx;
+                    STATE.loadedToolIdx = -1;
+                    STATE.atcToolFrac = 0;
+                    STATE.atcPhase = 3;
+                  }
                 }
               } else if (STATE.atcPhase === 3) {
-                // 移動勾將舊模推回刀庫槽位
+                // 移動勾將舊模推回刀庫槽位 (hookZOff: 18 -> 84)
                 detailText = `U型移動勾推出舊模入槽 (${TOOL_MAGAZINE[STATE.atcTransitToolIdx].code})`;
-                STATE.currentStageSpeed = 120;
-                STATE.hookExt = moveToward(STATE.hookExt, 1, effDt * hookSpd);
-                STATE.atcToolFrac = STATE.hookExt;
-                if (STATE.hookExt >= 0.99) {
-                  STATE.hookExt = 1;
+                STATE.currentStageSpeed = hookSpd;
+                STATE.hookZOff = moveToward(STATE.hookZOff, 84, effDt * hookSpd);
+                STATE.atcToolFrac = clamp((STATE.hookZOff - 18) / (84 - 18), 0, 1);
+                if (STATE.hookZOff >= 83.5) {
+                  STATE.hookZOff = 84;
                   STATE.atcTransitToolIdx = -1; // 舊模已歸槽，槽位綠燈亮
                   STATE.atcPhase = 4;
                 }
               } else if (STATE.atcPhase === 4) {
-                // 移動勾脫勾退回待機位
-                detailText = '舊模入槽鎖定，移動勾退回待機';
-                STATE.currentStageSpeed = 120;
-                STATE.hookExt = moveToward(STATE.hookExt, 0, effDt * hookSpd);
-                if (STATE.hookExt <= 0.01) {
-                  STATE.hookExt = 0;
+                // 移動勾退回安全待機位 (hookZOff: 84 -> 38)
+                detailText = '舊模入槽鎖定，移動勾退回待機位';
+                STATE.currentStageSpeed = hookSpd;
+                STATE.hookZOff = moveToward(STATE.hookZOff, 38, effDt * hookSpd);
+                if (Math.abs(STATE.hookZOff - 38) < 0.5) {
+                  STATE.hookZOff = 38;
                   STATE.atcPhase = 5;
                 }
               } else if (STATE.atcPhase === 5) {
@@ -2425,26 +2430,35 @@
                   STATE.atcPhase = 6;
                 }
               } else if (STATE.atcPhase === 6) {
-                // 移動勾伸出勾取新模
+                // 移動勾伸向刀庫勾取新模 (hookZOff: 38 -> 84)
                 detailText = `U型移動勾伸出勾取 ${targetTool.code}`;
-                STATE.currentStageSpeed = 120;
-                STATE.hookExt = moveToward(STATE.hookExt, 1, effDt * hookSpd);
-                if (STATE.hookExt >= 0.99) {
-                  STATE.hookExt = 1;
+                STATE.currentStageSpeed = hookSpd;
+                STATE.hookZOff = moveToward(STATE.hookZOff, 84, effDt * hookSpd);
+                if (STATE.hookZOff >= 83.5) {
+                  STATE.hookZOff = 84;
                   STATE.atcTransitToolIdx = STATE.targetToolIdx;
                   STATE.atcToolFrac = 1;
                   STATE.atcPhase = 7;
                 }
               } else if (STATE.atcPhase === 7) {
-                // 移動勾將新模拉出至 T 型槽快換座鎖緊
+                // 移動勾將新模拉入快換座鎖緊 (hookZOff: 84 -> 18)
                 detailText = `拉出 ${targetTool.code} 至快換座夾緊到位`;
-                STATE.currentStageSpeed = 120;
-                STATE.hookExt = moveToward(STATE.hookExt, 0, effDt * hookSpd);
-                STATE.atcToolFrac = STATE.hookExt;
-                if (STATE.hookExt <= 0.01) {
-                  STATE.hookExt = 0;
+                STATE.currentStageSpeed = hookSpd;
+                STATE.hookZOff = moveToward(STATE.hookZOff, 18, effDt * hookSpd);
+                STATE.atcToolFrac = clamp((STATE.hookZOff - 18) / (84 - 18), 0, 1);
+                if (STATE.hookZOff <= 18.5) {
+                  STATE.hookZOff = 18;
                   STATE.loadedToolIdx = STATE.targetToolIdx;
                   STATE.atcTransitToolIdx = -1;
+                  STATE.atcPhase = 8;
+                }
+              } else if (STATE.atcPhase === 8) {
+                // 脫勾退回安全避讓位 (hookZOff: 18 -> 38)，確保後續旋轉 90° 零干涉
+                detailText = '快換座夾緊完成，移動勾退回避讓位';
+                STATE.currentStageSpeed = hookSpd;
+                STATE.hookZOff = moveToward(STATE.hookZOff, 38, effDt * hookSpd);
+                if (Math.abs(STATE.hookZOff - 38) < 0.5) {
+                  STATE.hookZOff = 38;
                   STATE.atcPhase = 0;
                   STATE.subPhase = -1;
                 }
@@ -3257,7 +3271,7 @@
         }
         STATE.atcPhase = 0;
         STATE.atcTransitToolIdx = -1;
-        STATE.hookExt = 0;
+        STATE.hookZOff = 38;
         STATE.atcToolFrac = 0;
       }
 
