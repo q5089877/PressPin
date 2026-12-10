@@ -2235,6 +2235,13 @@
         // 右外側 (+X=+294) 壓合龍門動態滾動大坦克鏈 (隨 STATE.pressZ 即時捲動，對齊實機照片右側配置)
         drawPrim(false, 294, 128, 0, 0,0,0, 32, 6, 460, C_GRAY); // 拖鏈槽托盤
         drawDragChain('Z', 294, 136, 22, 160, STATE.pressZ, -1, 390, 26, 10, '15 MsFB');
+        // 龍門下方 (-X=-204 機座底面) 不鏽鋼 U 型鈑金拖鏈槽 + 下層 Z 軸動態滾動拖鏈 (MsDA/下壓配線)
+        drawPrim(false, -204,  2, 0, 0,0,0, 40,  3, 440, C_CHROME); // 底面鈑金槽底板
+        drawPrim(false, -223, 10, 0, 0,0,0,  3, 16, 440, C_CHROME); // 鈑金外側折邊
+        drawPrim(false, -185, 10, 0, 0,0,0,  3, 16, 440, C_CHROME); // 鈑金內側折邊
+        drawDragChain('Z', -204, 8, 12, 165, STATE.pressZ, -1, 380, 26, 8, '11 MsFA');
+        drawPrim(true, -211, 9, 194, Math.PI*0.5, 0, 0, 10, 54, 10, C_SILVER); // 灰色耐撓護套管 1
+        drawPrim(true, -197, 9, 194, Math.PI*0.5, 0, 0, 10, 54, 10, C_SILVER); // 灰色耐撓護套管 2
         addLabel('11 MsFA', 'MsFA 壓合龍門', -255, 195, 255);
         addLabel('15 MsFB', 'MsFB (從動)', 255, 195, 255);
 
