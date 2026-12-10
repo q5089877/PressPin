@@ -2380,8 +2380,8 @@
         drawDragChain('Z', -222, 132, 13, -180, cz, 1, 400, 14, 7, '14 MsAA');
         drawPrim(false,  198, 178, cz, 0,0,0, 24, 34, 300, C_SILVER, '19 MsAB');
         drawPrim(false,  198, 150, cz, 0,0,0, 22, 24, 42,  C_DARK,   '19 MsAB');
-        // 輸送帶右側 (活動軌內側 +X) 動態滾動弧形坦克鏈（對應實機照片右下角輸送帶供線拖鏈）
-        drawDragChain('Z', 174, 134, 14, -180, cz, 1, 400, 14, 7, '19 MsAB');
+        // 輸送機調寬開合動態滾動坦克鏈（沿 X 軸隨 13 MsAC 活動軌開合 100~220mm 同步捲動）
+        drawDragChain('X', cz - 148, 158, 10, leftRailX, rightRailX, 1, 285, 12, 6, '13 MsAC');
 
         // 固定軌外側 (-X) 不鏽鋼機構護罩（對應實機照片寬銀色不鏽鋼上蓋）
         drawPrim(false, leftRailX - 42, 198, cz, 0,0,0, 56, 26, 286, C_CHROME);
