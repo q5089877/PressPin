@@ -791,7 +791,6 @@
       <div class="header-actions">
         <button id="btn-sim" class="pill-btn amber" onclick="toggleSim()">⏸ 暫停</button>
         <button id="btn-jog-mode" class="pill-btn" onclick="toggleJogMode()">🎛 點動</button>
-        <button id="btn-flow" class="pill-btn flow-lr" onclick="toggleFlowDir()">流向 L→R</button>
         <button id="btn-speed" class="pill-btn active-blue" onclick="cycleSpeedMult()">0.5x</button>
         <button id="btn-door" class="pill-btn sto-ok" onclick="toggleDoor()">門:關</button>
         <button id="btn-sto" class="pill-btn sto-ok" onclick="toggleSTO()">STO 正常</button>
@@ -807,7 +806,7 @@
         <div class="view-bar">
           <div class="view-group">
             <button class="cam-btn" onclick="setCameraPreset('iso')">等角</button>
-            <button class="cam-btn" onclick="setCameraPreset('hmi')">HMI(L→R)</button>
+            <button class="cam-btn" onclick="setCameraPreset('hmi')">HMI(R→L)</button>
             <button id="btn-cam-macro" class="cam-btn macro" onclick="setCameraPreset('macro')">🔍 微距跟隨</button>
             <button class="cam-btn" onclick="setCameraPreset('front')">正面</button>
             <button class="cam-btn" onclick="setCameraPreset('side')">側面</button>
@@ -824,7 +823,7 @@
         <div id="status-bar" class="status-bar">
           <div class="status-left">
             <span id="status-step" class="status-step">1. 進板端接板</span>
-            <span id="status-detail">流向 L→R (-Z進→+Z出)</span>
+            <span id="status-detail">流向 R→L (+Z進→-Z出)</span>
           </div>
           <div id="status-speed" class="status-right">160 mm/s</div>
         </div>
@@ -1095,7 +1094,7 @@
         labelAlphaIdx: 0,
         labelAlpha: 1.0,
         camFollow: false,
-        flowDir: 'LR', // 'LR' (-Z進 -> +Z出) | 'RL' (+Z進 -> -Z出)
+        flowDir: 'RL', // 固定流向 R→L (+Z 進板 -> -Z 出板)
         sideTab: 'list',
         mobileTab: '3d',
         selectedId: null,
@@ -1116,16 +1115,16 @@
         targetWidth: 160,
         widthPhase: 'IDLE',
 
-        // PCB 與輸送帶
+        // PCB 與輸送帶 (固定 R→L：+Z 進板)
         pcbPresent: true,
-        pcbLocalZ: -150,
+        pcbLocalZ: 150,
         beltPhase: 0,
         autoRandomPcb: true,
         pcbRecipeNo: 1,
 
         // 雙龍門與各軸即時座標 (單位 mm / deg)
         pressZ: 60,        // 11 MsFA / 15 MsFB
-        convZ: -130,       // 14 MsAA / 19 MsAB
+        convZ: 130,        // 14 MsAA / 19 MsAB (初始對接 +Z 進板端)
         upperX: -30,       // 16 MsFC
         lowerX: -30,       // 17 MsFD
         upperPressPos: 0,  // 22 MsCA (0 ~ 140 mm, 向下為正)
@@ -3060,31 +3059,6 @@
         if (STATE.jogMode && STATE.running) window.toggleSim();
         if (!STATE.jogMode) stopJogHold();
         updateJogBarUI();
-      };
-
-      window.toggleFlowDir = function () {
-        if (STATE.stoActive) { showToast('STO 急停中，禁止切換流向！'); return; }
-        STATE.flowDir = STATE.flowDir === 'LR' ? 'RL' : 'LR';
-        const btn = document.getElementById('btn-flow');
-        const wasEngaged = STATE.upperPressPos > 0.5 || STATE.lowerPressPos > 0.5;
-        // 安全退位：防止壓合途中切換流向造成橫向剪切撞機
-        STATE.upperPressPos = 0;
-        STATE.lowerPressPos = 0;
-        STATE.activeCompIdx = 0;
-        STATE.subPhase = 0;
-        STATE.step = 1;
-        STATE.pcbLocalZ = STATE.flowDir === 'LR' ? -150 : 150;
-        PCB_COMPONENTS.forEach(c => c.pressDepth = 0);
-        const retractNote = wasEngaged ? '（已自動安全退回壓缸）' : '';
-        if (STATE.flowDir === 'LR') {
-          btn.textContent = '流向 L→R';
-          btn.className = 'pill-btn flow-lr';
-          showToast(`已切換標準流向 L→R：-Z 進板 → +Z 出板${retractNote}`);
-        } else {
-          btn.textContent = '流向 R→L';
-          btn.className = 'pill-btn flow-rl';
-          showToast(`已切換客製流向 R→L：+Z 進板 → -Z 出板${retractNote}`);
-        }
       };
 
       window.setJogAxis = function (id) {
