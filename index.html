@@ -2035,6 +2035,47 @@
         }
       }
 
+      // 水平臥式動態滾動坦克鏈 (XZ 水平面 1:2 半圓 U 型彎頭，沿 Z 軸隨輸送龍門前後滾動)
+      function drawFlatDragChainZ(yPos, xFixed, xDir, radius, zFixed, zMove, zDir, totalLen, height, thick, axisId = null) {
+        const xMove = xFixed + xDir * radius * 2;
+        const xMid = xFixed + xDir * radius;
+        const straightSum = Math.max(40, totalLen - Math.PI * radius);
+        const zBend = 0.5 * (zFixed + zMove + zDir * straightSum);
+
+        // 1. 外側固定段 + 靜止鏈節肋條
+        const fixLen = Math.abs(zBend - zFixed);
+        if (fixLen > 2) {
+          drawPrim(false, xFixed, yPos, (zFixed + zBend) * 0.5, 0, 0, 0, thick, height, fixLen, C_BLACK, axisId);
+          for (let i = 1; i < Math.floor(fixLen / 20); i++) {
+            drawPrim(false, xFixed - xDir * thick * 0.32, yPos, zFixed + zDir * i * 20, 0, 0, 0, 4, height * 0.92, 6, C_DARK, axisId);
+          }
+        }
+
+        // 2. 內側隨動段 + 隨動鏈節肋條
+        const movLen = Math.abs(zBend - zMove);
+        if (movLen > 2) {
+          drawPrim(false, xMove, yPos, (zMove + zBend) * 0.5, 0, 0, 0, thick, height, movLen, C_BLACK, axisId);
+          for (let i = 1; i < Math.floor(movLen / 20); i++) {
+            drawPrim(false, xMove + xDir * thick * 0.32, yPos, zMove + zDir * i * 20, 0, 0, 0, 4, height * 0.92, 6, C_DARK, axisId);
+          }
+        }
+
+        // 3. 水平半圓滾動 U 型彎頭 (5 節連鎖弧段)
+        const arcSegs = 5;
+        const arcLinkLen = (Math.PI * radius) / arcSegs + 2.5;
+        for (let i = 0; i < arcSegs; i++) {
+          const theta = -Math.PI * 0.5 + ((i + 0.5) / arcSegs) * Math.PI;
+          const z = zBend + zDir * radius * Math.cos(theta);
+          const x = xMid + xDir * radius * Math.sin(theta);
+          const ry = Math.atan2(xDir * Math.cos(theta), -zDir * Math.sin(theta));
+          drawPrim(false, x, yPos, z, 0, ry, 0, thick, height, arcLinkLen, (i % 2 === 0) ? C_BLACK : C_DARK, axisId);
+        }
+
+        // 4. 固定端與移動端金屬接頭座
+        drawPrim(false, xFixed, yPos, zFixed, 0, 0, 0, thick + 2, height, 10, C_GRAY, axisId);
+        drawPrim(false, xMove,  yPos, zMove,  0, 0, 0, thick + 2, height, 10, C_GRAY, axisId);
+      }
+
       function renderScene() {
         // 在 rAF 繪製當幀同步執行 Resize，杜絕非同步清空畫布造成黑屏閃爍
         if (needResize) resizeViewport();
@@ -2380,6 +2421,8 @@
         drawPrim(false,  198, 150, cz, 0,0,0, 22, 24, 42,  C_DARK,   '19 MsAB');
         // 輸送龍門右側 (+X=+222) 動態滾動小坦克鏈 (隨 cz 即時前後捲動，對齊實機照片右側配置)
         drawDragChain('Z', 222, 132, 13, -180, cz, 1, 400, 14, 7, '19 MsAB');
+        // 輸送機前端 (+X / +Z 馬達側) 臥式平躺 U 型動態滾動坦克鏈 (隨 cz 水平滾動)
+        drawFlatDragChainZ(198, 236, -1, 16, 105, cz + 40, 1, 290, 18, 9, '19 MsAB');
         // 輸送機調寬開合動態滾動坦克鏈（沿 X 軸隨 13 MsAC 活動軌開合 100~220mm 同步捲動）
         drawDragChain('X', cz - 148, 158, 10, leftRailX, rightRailX, 1, 285, 12, 6, '13 MsAC');
 
