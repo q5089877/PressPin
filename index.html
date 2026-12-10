@@ -2244,15 +2244,21 @@
           drawPrim(false, camWorldX, beamBot + 2, camWorldZ, 0,0,0, 3.0, 2.5, 38, [1.0, 0.94, 0.25]);
         }
 
-        // C3. 下壓橫移 17 MsFD + 下頂升支撐 18 MsDA + 21 MsDB (嚴格從頂面 anvilTopY 往下建構！)
+        // C3. 下壓橫移 17 MsFD + 下頂升支撐 18 MsDA + 21 MsDB (對齊實機照片：雙線軌 + 前置螺桿 + 下掛大坦克鏈)
         const lx = STATE.lowerX;
         const anvilTopY = LOWER_HOME_ANVIL_TOP_Y + STATE.lowerPressPos;
         const lRotRad = (STATE.lowerRotDeg * Math.PI) / 180;
 
-        drawPrim(false, 0, 84, pz, 0,0,0, 380, 10, 20, C_CHROME, '17 MsFD');
-        drawPrim(false, lx, 80, pz, 0,0,0, 76, 34, 64, C_BLUE, '17 MsFD');
-        // 下橫樑前側動態滾動水平坦克鏈 (隨 lx 即時左右捲動)
-        drawDragChain('X', pz + 36, 56, 13, -175, lx, 1, 390, 14, 7, '17 MsFD');
+        // 下橫樑頂面雙排重載線軌 + 正面滾珠螺桿與右端聯軸器座
+        drawPrim(false, 0,   82, pz + 18, 0, 0, 0, 390, 8, 10, C_CHROME, '17 MsFD');
+        drawPrim(false, 0,   82, pz - 18, 0, 0, 0, 390, 8, 10, C_CHROME, '17 MsFD');
+        drawPrim(true,  0,   64, pz + 32, 0, 0, Math.PI*0.5, 11, 380, 11, C_CHROME, '17 MsFD', [10, 1, (lx / 10) * Math.PI * 2]);
+        drawPrim(false, 196, 64, pz + 32, 0, 0, 0, 26, 22, 22, C_GRAY, '17 MsFD');   // 右端軸承/聯軸器座
+        drawPrim(false, lx,  82, pz,      0, 0, 0, 84, 32, 66, C_BLUE, '17 MsFD');
+        // 下橫樑正下方不鏽鋼左掛托架 + 動態滾動大坦克鏈 (位於下樑底面 Y=44 下方，Y=12~38)
+        drawPrim(false, -196, 36, pz + 12, 0, 0, 0, 10, 52, 26, C_SILVER);            // 左不鏽鋼吊耳
+        drawPrim(false, -110, 8,  pz + 12, 0, 0, 0, 180, 4, 24, C_SILVER);            // 下掛托盤
+        drawDragChain('X', pz + 12, 13, 12, -182, lx, 1, 395, 20, 8, '17 MsFD');
         addLabel('17 MsFD', 'MsFD 下橫移', lx + 70, 56, pz);
 
         // 下壓固定缸體
