@@ -1873,9 +1873,11 @@
       const C_LED    = [0.96, 0.99, 1.00];
       const C_RAIL_FIX = [0.24, 0.42, 0.62];
       const C_RAIL_MOV = [0.22, 0.48, 0.48];
+      const C_ANTHRACITE = [0.18, 0.22, 0.29];
+      const C_GUNMETAL   = [0.30, 0.35, 0.43];
 
       const C_GRID   = [0.20, 0.27, 0.39];
-      const METAL_COLS = new Set([C_CHROME, C_GOLD, C_SILVER, C_AMBER, C_RAIL_FIX, C_RAIL_MOV]);
+      const METAL_COLS = new Set([C_CHROME, C_GOLD, C_SILVER, C_AMBER, C_RAIL_FIX, C_RAIL_MOV, C_GUNMETAL]);
 
       function isAxisHL(axisId) {
         if (!axisId) return false;
@@ -2124,6 +2126,12 @@
         drawPrim(false, x1, yPos, zAnchor, 0, 0, 0, thick + 2, height, 10, C_GRAY, axisId);
       }
 
+      // 德系精密 ATC 模具繪製器 (槍鐵硬化鋼本體 + 3.2mm T1~T6 編號識別色帶，兼顧精密質感與教學對應)
+      function drawAtcTool(x, y, z, rotY, w, h, d, bandCol, axisId = null) {
+        drawPrim(false, x, y, z, 0, rotY, 0, w, h, d, C_GUNMETAL, axisId);
+        drawPrim(false, x, y + h * 0.12, z, 0, rotY, 0, w + 0.8, 3.2, d + 0.8, bandCol, axisId);
+      }
+
       function renderScene() {
         // 在 rAF 繪製當幀同步執行 Resize，杜絕非同步清空畫布造成黑屏閃爍
         if (needResize) resizeViewport();
@@ -2160,14 +2168,14 @@
           drawPrim(false, 0, -29, g, 0,0,0, 960, 1, 2, C_GRID);
         }
 
-        // A. 機台底座、外側高台與輸送龍門側掛支撐平台 (baseTopY = 0，避開下橫樑 Y=44~80)
-        drawPrim(false, 0, -14, 0, 0,0,0, 580, 28, 560, C_DARK);
-        drawPrim(false, -255, 65, 0, 0,0,0, 56, 130, 520, C_SILVER);
-        drawPrim(false,  255, 65, 0, 0,0,0, 56, 130, 520, C_SILVER);
-        drawPrim(false, -212, 120, 0, 0,0,0, 52, 16, 520, C_GRAY); // 左輸送龍門螺桿承台 (鎖於高台內側)
-        drawPrim(false,  212, 120, 0, 0,0,0, 52, 16, 520, C_GRAY); // 右輸送龍門螺桿承台
-        drawPrim(false, 0, 18,  260, 0,0,0, 570, 36, 36, C_WHITE);
-        drawPrim(false, 0, 18, -260, 0,0,0, 570, 36, 36, C_WHITE);
+        // A. 機台底座、外側高台與輸送龍門側掛支撐平台 (深炭灰 Anthracite 機座，凸顯高明度白色 O 型壓合框)
+        drawPrim(false, 0, -14, 0, 0,0,0, 580, 28, 560, C_ANTHRACITE);
+        drawPrim(false, -255, 65, 0, 0,0,0, 56, 130, 520, C_ANTHRACITE);
+        drawPrim(false,  255, 65, 0, 0,0,0, 56, 130, 520, C_ANTHRACITE);
+        drawPrim(false, -212, 120, 0, 0,0,0, 52, 16, 520, C_DARK); // 左輸送龍門螺桿承台 (鎖於高台內側)
+        drawPrim(false,  212, 120, 0, 0,0,0, 52, 16, 520, C_DARK); // 右輸送龍門螺桿承台
+        drawPrim(false, 0, 18,  260, 0,0,0, 570, 36, 36, C_DARK);
+        drawPrim(false, 0, 18, -260, 0,0,0, 570, 36, 36, C_DARK);
 
         // A2. 白色外罩框架 (移除了擋視線的左右大黑側板，精簡高度)
         const fw = 300, fh = 590, fd = 288;
@@ -2317,10 +2325,10 @@
         drawPrim(true, ux + 44, guideCenterY, pz, 0,0,0, 14, 112, 14, C_CHROME, '22 MsCA'); // 右滑動導柱
         addLabel('22 MsCA', 'MsCA 上壓', ux, 594, pz);
 
-        // 藍色/客製壓頭塊 (依目前夾持模具 T1~T6 變換顏色與尺寸，空座時隱藏)
+        // 上壓頭精密模具塊 (槍鐵本體 + T1~T6 識別色帶，空座時隱藏)
         if (STATE.loadedToolIdx >= 0) {
           const td = TOOL_MAGAZINE[STATE.loadedToolIdx];
-          drawPrim(false, ux, punchBottomY + 7, pz, 0, uRotRad, 0, td.w, 14, td.d, td.col, '20 MsCB');
+          drawAtcTool(ux, punchBottomY + 7, pz, uRotRad, td.w, 14, td.d, td.col, '20 MsCB');
         }
         // 橘色 20 MsCB 旋轉法蘭 + T 型槽快換母座: [punchBottomY + 14, punchBottomY + 26]
         drawPrim(true,  ux, punchBottomY + 20, pz, 0, uRotRad, 0, 38, 12, 38, C_AMBER, '20 MsCB');
@@ -2345,7 +2353,7 @@
           drawPrim(false, sx - 21, uMagY + 4, magZ, 0,0,0, 4, 16, 26, C_GRAY);
           drawPrim(false, sx, uMagY + 18, magZ + 12, 0,0,0, 6, 4, 4, inMag ? C_GREEN : C_DARK);
           if (inMag) {
-            drawPrim(false, sx, UPPER_HOME_PUNCH_BOT_Y + 7, magZ, 0,0,0, td.w, 14, td.d, td.col);
+            drawAtcTool(sx, UPPER_HOME_PUNCH_BOT_Y + 7, magZ, 0, td.w, 14, td.d, td.col);
           }
         }
         // 上雙側氣缸滑台 (CY0A) + 實機圓弧 U 型模具勾（位於上壓頭下方 Y=306，中央鏤空讓壓頭直下穿過不重疊，CYCB 氣壓銷僅於換模時伸出勾取）
@@ -2363,17 +2371,17 @@
         drawPrim(false, ux,      uYokeY + (pinEngaged ? 8 : 3), uHookZ + 3, 0,0,0, 10, pinEngaged ? 12 : 5, 8, C_DARK); // CYCB 伸縮拉銷
         if (STATE.atcTransitToolIdx >= 0) {
           const td = TOOL_MAGAZINE[STATE.atcTransitToolIdx];
-          drawPrim(false, ux, UPPER_HOME_PUNCH_BOT_Y + 7, pz - STATE.atcToolFrac * 68, 0,0,0, td.w, 14, td.d, td.col);
+          drawAtcTool(ux, UPPER_HOME_PUNCH_BOT_Y + 7, pz - STATE.atcToolFrac * 68, 0, td.w, 14, td.d, td.col);
         }
 
-        // Cognex 視覺相機（透過側掛支架鎖固於上壓主軸上，隨 MsCA 同步上下，含環形補光燈與拍照雷射光束）
+        // Cognex 視覺相機（透過側掛支架鎖固於上壓主軸上，隨 MsCA 同步上下，黑灰陽極機身＋環形補光燈）
         const camY = punchBottomY + 66;
         const camWorldX = ux - 56;
         const camWorldZ = pz + 18;
         const flashing = STATE.camFlash > 0;
         drawPrim(false, ux,        camY,      pz,        0,0,0, 32, 12, 32, C_DARK, '22 MsCA');
         drawPrim(false, ux - 28,   camY,      pz + 10,   0,0,0, 56, 10, 14, C_SILVER, '22 MsCA');
-        drawPrim(false, camWorldX, camY,      camWorldZ, 0,0,0, 30, 36, 30, C_TEAL, '22 MsCA');
+        drawPrim(false, camWorldX, camY,      camWorldZ, 0,0,0, 30, 36, 30, C_BLACK, '22 MsCA');
         // 鏡頭 + 環形補光燈
         drawPrim(true,  camWorldX, camY - 22, camWorldZ, 0,0,0, 18, 10, 18, C_DARK, '22 MsCA');
         drawPrim(true,  camWorldX, camY - 28, camWorldZ, 0,0,0, 28, 5,  28, flashing ? [0.45, 0.98, 1.0] : C_GOLD, '22 MsCA');
@@ -2396,7 +2404,7 @@
         drawPrim(false, 0,   82, pz - 18, 0, 0, 0, 390, 8, 10, C_CHROME, '17 MsFD');
         drawPrim(true,  0,   64, pz + 32, 0, 0, Math.PI*0.5, 11, 380, 11, C_CHROME, '17 MsFD', [10, 1, (lx / 10) * Math.PI * 2]);
         drawPrim(false, 196, 64, pz + 32, 0, 0, 0, 26, 22, 22, C_GRAY, '17 MsFD');   // 右端軸承/聯軸器座
-        drawPrim(false, lx,  82, pz,      0, 0, 0, 84, 32, 66, C_BLUE, '17 MsFD');
+        drawPrim(false, lx,  82, pz,      0, 0, 0, 84, 32, 66, C_GUNMETAL, '17 MsFD');
         // 下橫樑正下方不鏽鋼左掛托架 + 動態滾動大坦克鏈 (位於下樑底面 Y=44 下方，Y=12~38)
         drawPrim(false, -196, 36, pz + 12, 0, 0, 0, 10, 52, 26, C_SILVER);            // 左不鏽鋼吊耳
         drawPrim(false, -110, 8,  pz + 12, 0, 0, 0, 180, 4, 24, C_SILVER);            // 下掛托盤
@@ -2405,13 +2413,13 @@
 
         // 下壓固定缸體
         drawPrim(true, lx, 118, pz, 0,0,0, 44, 56, 44, C_DARK, '18 MsDA');
-        // 下頂砧模具塊 (依目前夾持模具 T1~T6 變換顏色與尺寸，空座時隱藏)
+        // 下頂砧精密模具塊 (槍鐵本體 + T1~T6 識別色帶，空座時隱藏)
         if (STATE.loadedToolIdx >= 0) {
           const td = TOOL_MAGAZINE[STATE.loadedToolIdx];
-          drawPrim(false, lx, anvilTopY - 5, pz, 0, lRotRad, 0, td.w, 10, td.d, td.col, '21 MsDB');
+          drawAtcTool(lx, anvilTopY - 5, pz, lRotRad, td.w, 10, td.d, td.col, '21 MsDB');
         }
         // 21 MsDB 旋轉法蘭 + T 型槽快換座: [anvilTopY - 20, anvilTopY - 10]
-        drawPrim(true,  lx, anvilTopY - 15, pz, 0, lRotRad, 0, 38, 10, 38, C_TEAL, '21 MsDB');
+        drawPrim(true,  lx, anvilTopY - 15, pz, 0, lRotRad, 0, 38, 10, 38, C_SILVER, '21 MsDB');
         // 下頂升伸縮軸
         const lRodH = Math.max(20, (anvilTopY - 20) - 96);
         drawPrim(true, lx, 96 + lRodH * 0.5, pz, 0,0,0, 22, lRodH, 22, C_CHROME, '18 MsDA');
@@ -2431,7 +2439,7 @@
           // 槽底在席綠燈 Sensor（對應實機照片槽底綠燈）
           drawPrim(false, sx, lMagY - 10, magZ + 12, 0,0,0, 6, 4, 4, inMag ? C_GREEN : C_DARK);
           if (inMag) {
-            drawPrim(false, sx, LOWER_HOME_ANVIL_TOP_Y - 5, magZ, 0,0,0, td.w, 10, td.d, td.col);
+            drawAtcTool(sx, LOWER_HOME_ANVIL_TOP_Y - 5, magZ, 0, td.w, 10, td.d, td.col);
           }
         }
         // 下雙側氣缸滑台 (CY0A) + 實機圓弧 U 型模具勾（位於下頂砧上方 Y=179，中央鏤空讓下頂砧直上穿過不重疊，CYCB 氣壓銷僅於換模時伸出勾取）
@@ -2448,7 +2456,7 @@
         drawPrim(false, lx,      lYokeY - (pinEngaged ? 8 : 3), lHookZ + 3, 0,0,0, 10, pinEngaged ? 12 : 5, 8, C_DARK); // CYCB 伸縮拉銷
         if (STATE.atcTransitToolIdx >= 0) {
           const td = TOOL_MAGAZINE[STATE.atcTransitToolIdx];
-          drawPrim(false, lx, LOWER_HOME_ANVIL_TOP_Y - 5, pz - STATE.atcToolFrac * 68, 0,0,0, td.w, 10, td.d, td.col);
+          drawAtcTool(lx, LOWER_HOME_ANVIL_TOP_Y - 5, pz - STATE.atcToolFrac * 68, 0, td.w, 10, td.d, td.col);
         }
 
         // D. 輸送龍門驅動組 (14 MsAA / 19 MsAB，鎖固於側掛承台 Y=128 上之 BK/BF 軸承座 + 細螺桿 + 馬達)
