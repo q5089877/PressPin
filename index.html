@@ -1086,7 +1086,7 @@
         <button id="btn-door" class="pill-btn sto-ok" onclick="toggleDoor()">門:關</button>
         <button id="btn-sto" class="pill-btn sto-ok" onclick="toggleSTO()">🛑 急停</button>
         <button id="btn-game" class="pill-btn" onclick="toggleGameMode()">🎮 挑戰</button>
-        <button id="btn-sfx" class="pill-btn" onclick="toggleSFX()">🔇 音效</button>
+        <button id="btn-sfx" class="pill-btn sfx-on" onclick="toggleSFX()">🔊 音效</button>
         <button id="btn-info" class="pill-btn" onclick="toggleInfoModal()">ℹ 說明</button>
       </div>
     </header>
@@ -4091,7 +4091,7 @@
       // 9.5 純 Web Audio API 合成音效 (零外部音檔，預設靜音) + 90 秒互動挑戰模組
       // =========================================================================
       const SFX = {
-        enabled: false,
+        enabled: true,
         ctx: null,
         ensureCtx() {
           if (!this.enabled) return null;
@@ -4510,6 +4510,7 @@
       };
 
       window.launchMode = function (mode) {
+        SFX.ensureCtx();
         const smodal = document.getElementById('start-modal');
         if (smodal) smodal.classList.remove('open');
         if (mode === 'game') {
@@ -4518,6 +4519,11 @@
           GAME.stop(true);
         }
       };
+
+      // 瀏覽器自動播放政策解鎖：首次任意點擊/按鍵即喚醒預設開啟的 Web Audio
+      ['pointerdown', 'keydown'].forEach(ev => {
+        window.addEventListener(ev, () => { if (SFX.enabled) SFX.ensureCtx(); }, { once: true, passive: true });
+      });
 
       window.toggleGameMode = function () {
         if (GAME.active) {
