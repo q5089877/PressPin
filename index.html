@@ -1948,6 +1948,60 @@
         pendingLabels.push({ id, text, x: p.x, y: p.y, hl, extraCls });
       }
 
+      // 動態滾動「坦克鏈 / 拖鏈」繪製器 (精確 1:2 半圓彎頭滾動運動學：axis='Z'|'X', dir=+1|-1)
+      function drawDragChain(axis, fixedCoord, yBot, radius, sFixed, sMove, dir, totalLen, width, thick, axisId = null) {
+        const yTop = yBot + radius * 2;
+        const yMid = yBot + radius;
+        const straightSum = Math.max(40, totalLen - Math.PI * radius);
+        const sBend = 0.5 * (sFixed + sMove + dir * straightSum);
+
+        const drawSeg = (s, y, len, pitchRad, col) => {
+          if (axis === 'Z') {
+            drawPrim(false, fixedCoord, y, s, pitchRad, 0, 0, width, thick, len, col, axisId);
+          } else {
+            drawPrim(false, s, y, fixedCoord, 0, 0, pitchRad, len, thick, width, col, axisId);
+          }
+        };
+
+        // 1. 下層固定段 + 靜止鏈節肋條
+        const botLen = Math.abs(sBend - sFixed);
+        if (botLen > 2) {
+          drawSeg((sFixed + sBend) * 0.5, yBot, botLen, 0, C_BLACK);
+          const step = 22;
+          const cnt = Math.floor(botLen / step);
+          for (let i = 1; i < cnt; i++) {
+            drawSeg(sFixed + dir * i * step, yBot + thick * 0.32, 6, 0, C_DARK);
+          }
+        }
+
+        // 2. 上層移動段 + 隨動鏈節肋條
+        const topLen = Math.abs(sBend - sMove);
+        if (topLen > 2) {
+          drawSeg((sMove + sBend) * 0.5, yTop, topLen, 0, C_BLACK);
+          const step = 22;
+          const cnt = Math.floor(topLen / step);
+          for (let i = 1; i < cnt; i++) {
+            drawSeg(sMove + dir * i * step, yTop + thick * 0.32, 6, 0, C_DARK);
+          }
+        }
+
+        // 3. 半圓滾動 U 型彎頭 (5 節連鎖滾動弧段)
+        const arcSegs = 5;
+        const arcLinkLen = (Math.PI * radius) / arcSegs + 2.5;
+        for (let i = 0; i < arcSegs; i++) {
+          const theta = -Math.PI * 0.5 + ((i + 0.5) / arcSegs) * Math.PI;
+          const s = sBend + dir * radius * Math.cos(theta);
+          const y = yMid + radius * Math.sin(theta);
+          // 切線傾角：使鏈節沿半圓弧平滑相接
+          const tilt = (axis === 'Z') ? (-dir * (theta + Math.PI * 0.5)) : (dir * (theta + Math.PI * 0.5));
+          drawSeg(s, y, arcLinkLen, tilt, (i % 2 === 0) ? C_BLACK : C_DARK);
+        }
+
+        // 4. 固定端與移動端金屬接頭座
+        drawSeg(sFixed, yBot, 10, 0, C_GRAY);
+        drawSeg(sMove,  yTop, 10, 0, C_GRAY);
+      }
+
       function renderScene() {
         // 在 rAF 繪製當幀同步執行 Resize，杜絕非同步清空畫布造成黑屏閃爍
         if (needResize) resizeViewport();
@@ -2066,13 +2120,15 @@
         addLabel(null, isLR ? 'IN 進板 (-Z 遠端)' : 'IN 進板 (+Z 近端)', pcbCenterX, PCB_TOP_Y + 42, inZ, 'in-tag');
         addLabel(null, isLR ? 'OUT 出板 (+Z 近端)' : 'OUT 出板 (-Z 遠端)', pcbCenterX, PCB_TOP_Y + 42, outZ, 'out-tag');
 
-        // B. 壓合龍門驅動組 (11 MsFA 左主軸 / 15 MsFB 右從動，外側高台粗螺桿 + 大馬達 + 寬拖鏈)
+        // B. 壓合龍門驅動組 (11 MsFA 左主軸 / 15 MsFB 右從動，外側高台粗螺桿 + 大馬達 + 動態滾動大坦克鏈)
         const pressSpin = (STATE.pressZ / 12) * Math.PI * 2;
         drawPrim(true,  -255, 145, 0, Math.PI*0.5, 0, 0, 15, 480, 15, C_CHROME, '11 MsFA', [12, 2, pressSpin]);
         drawPrim(false, -255, 148, 255, 0,0,0, 48, 48, 60, C_BLACK, '11 MsFA');
         drawPrim(true,   255, 145, 0, Math.PI*0.5, 0, 0, 15, 480, 15, C_CHROME, '15 MsFB', [12, 2, pressSpin]);
         drawPrim(false,  255, 148, 255, 0,0,0, 48, 48, 60, C_BLACK, '15 MsFB');
-        drawPrim(false, -288, 152, 30, 0,0,0, 22, 28, 320, C_BLACK);
+        // 左外側 (-X=-294) 壓合龍門動態滾動大坦克鏈 (隨 STATE.pressZ 即時捲動)
+        drawPrim(false, -294, 128, 0, 0,0,0, 32, 6, 460, C_GRAY); // 拖鏈槽托盤
+        drawDragChain('Z', -294, 136, 22, 160, STATE.pressZ, -1, 390, 26, 10, '11 MsFA');
         addLabel('11 MsFA', 'MsFA 壓合龍門', -255, 195, 255);
         addLabel('15 MsFB', 'MsFB (從動)', 255, 195, 255);
 
@@ -2101,6 +2157,8 @@
         drawPrim(false, ux - 36, 494, pz + 22, 0,0,0, 22,  12, 14, C_GREEN,  '16 MsFC');
         drawPrim(false, ux + 36, 494, pz + 22, 0,0,0, 22,  12, 14, C_GREEN,  '16 MsFC');
         drawPrim(false, ux,      450, pz + 35, 0,0,0, 22,  96, 14, C_BLACK,  '16 MsFC'); // 正面垂直拖鏈
+        // 上橫樑後側動態滾動水平坦克鏈 (隨 ux 即時左右捲動)
+        drawDragChain('X', pz - 32, 492, 15, -175, ux, 1, 390, 16, 8, '16 MsFC');
         addLabel('16 MsFC', 'MsFC 上橫移', ux + 72, 514, pz + 36);
 
         // C2. 上壓軸 22 MsCA + 20 MsCB (嚴格從底面 punchBottomY 往上堆疊！)
@@ -2193,6 +2251,8 @@
 
         drawPrim(false, 0, 84, pz, 0,0,0, 380, 10, 20, C_CHROME, '17 MsFD');
         drawPrim(false, lx, 80, pz, 0,0,0, 76, 34, 64, C_BLUE, '17 MsFD');
+        // 下橫樑前側動態滾動水平坦克鏈 (隨 lx 即時左右捲動)
+        drawDragChain('X', pz + 36, 56, 13, -175, lx, 1, 390, 14, 7, '17 MsFD');
         addLabel('17 MsFD', 'MsFD 下橫移', lx + 70, 56, pz);
 
         // 下壓固定缸體
@@ -2264,6 +2324,8 @@
         // 輸送龍門滑台 + 螺桿螺帽座 (直接咬合於 Y=140 螺桿，不再懸空)
         drawPrim(false, -198, 178, cz, 0,0,0, 24, 34, 300, C_SILVER, '14 MsAA');
         drawPrim(false, -198, 150, cz, 0,0,0, 22, 24, 42,  C_DARK,   '14 MsAA');
+        // 輸送龍門左側動態滾動小坦克鏈 (隨 cz 即時前後捲動)
+        drawDragChain('Z', -222, 132, 13, -180, cz, 1, 400, 14, 7, '14 MsAA');
         drawPrim(false,  198, 178, cz, 0,0,0, 24, 34, 300, C_SILVER, '19 MsAB');
         drawPrim(false,  198, 150, cz, 0,0,0, 22, 24, 42,  C_DARK,   '19 MsAB');
 
