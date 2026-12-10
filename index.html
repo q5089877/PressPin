@@ -1737,13 +1737,27 @@
                 baseCol *= (0.78 + 0.22 * groove);
                 specScale = 0.65 + 0.55 * groove;
               }
-              vec3 L = normalize(vec3(0.45, 0.85, 0.50));
+              vec3 L1 = normalize(vec3(0.48, 0.84, 0.46));   // 主光 (暖白頂前右)
+              vec3 L2 = normalize(vec3(-0.62, 0.32, -0.71)); // 補光 (冷藍背左，拉出暗面層次)
               vec3 V = normalize(uCamPos - vWorldPos);
-              vec3 H = normalize(L + V);
-              float diff = max(dot(N, L), 0.0);
-              float spec = pow(max(dot(N, H), 0.0), 28.0) * uSpec * specScale;
-              float hemi = 0.44 + 0.54 * diff;
-              gl_FragColor = vec4(baseCol * hemi + vec3(spec), 1.0);
+              vec3 H1 = normalize(L1 + V);
+              vec3 H2 = normalize(L2 + V);
+              float diff1 = max(dot(N, L1), 0.0);
+              float diff2 = max(dot(N, L2), 0.0);
+              float isMetal = step(0.30, uSpec);
+              float shininess = mix(24.0, 60.0, isMetal);
+              float spec1 = pow(max(dot(N, H1), 0.0), shininess) * uSpec * specScale;
+              float spec2 = pow(max(dot(N, H2), 0.0), 28.0) * uSpec * 0.30 * specScale;
+              // 邊緣輪廓光 (Fresnel Rim Light)，讓炭灰馬達與拖鏈在深藍灰背景中清楚跳出
+              float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * mix(0.14, 0.28, isMetal);
+              // 金屬件加入簡易天/地環境反射對比，與霧面烤漆拉開質感差異
+              float skyBounce = (0.5 + 0.5 * N.y) * 0.14 * isMetal;
+              vec3 lit = baseCol * (0.34 + 0.54 * diff1)
+                       + baseCol * vec3(0.75, 0.88, 1.0) * (0.24 * diff2)
+                       + vec3(0.78, 0.88, 1.0) * (rim + skyBounce)
+                       + vec3(1.0, 0.99, 0.96) * spec1
+                       + vec3(0.70, 0.85, 1.0) * spec2;
+              gl_FragColor = vec4(min(lit, vec3(1.0)), 1.0);
             }
           `;
           const compile = (type, src) => {
@@ -1842,24 +1856,26 @@
       const _matNorm3 = new Float32Array(9);
       const labelPool = [];
 
-      const C_WHITE  = [0.90, 0.92, 0.95];
-      const C_SILVER = [0.72, 0.77, 0.84];
-      const C_CHROME = [0.84, 0.88, 0.94];
-      const C_GRAY   = [0.42, 0.48, 0.56];
-      const C_DARK   = [0.20, 0.25, 0.33];
-      const C_BLACK  = [0.10, 0.12, 0.17];
+      const C_WHITE  = [0.83, 0.85, 0.88];
+      const C_SILVER = [0.68, 0.74, 0.82];
+      const C_CHROME = [0.80, 0.86, 0.94];
+      const C_GRAY   = [0.44, 0.50, 0.58];
+      const C_DARK   = [0.24, 0.29, 0.38];
+      const C_BLACK  = [0.16, 0.19, 0.25];
       const C_BLUE   = [0.16, 0.56, 0.92];
       const C_SCREEN = [0.12, 0.72, 0.96];
       const C_TEAL   = [0.12, 0.72, 0.58];
       const C_GREEN  = [0.16, 0.82, 0.48];
-      const C_PCB    = [0.10, 0.52, 0.28];
+      const C_PCB    = [0.10, 0.58, 0.30];
       const C_GOLD   = [0.95, 0.76, 0.20];
       const C_ORANGE = [0.95, 0.48, 0.14];
       const C_AMBER  = [0.94, 0.62, 0.12];
       const C_LED    = [0.96, 0.99, 1.00];
+      const C_RAIL_FIX = [0.24, 0.42, 0.62];
+      const C_RAIL_MOV = [0.22, 0.48, 0.48];
 
-      const C_GRID   = [0.11, 0.16, 0.24];
-      const METAL_COLS = new Set([C_CHROME, C_GOLD, C_SILVER, C_AMBER]);
+      const C_GRID   = [0.20, 0.27, 0.39];
+      const METAL_COLS = new Set([C_CHROME, C_GOLD, C_SILVER, C_AMBER, C_RAIL_FIX, C_RAIL_MOV]);
 
       function isAxisHL(axisId) {
         if (!axisId) return false;
@@ -2130,11 +2146,11 @@
         currentVP = M4.multiply(proj, view);
 
         if (useWebGL && gl) {
-          gl.clearColor(0.03, 0.048, 0.09, 1.0);
+          gl.clearColor(0.078, 0.110, 0.185, 1.0);
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
           gl.uniform3f(loc.uCamPos, ex, ey, ez);
         } else if (ctx2d) {
-          ctx2d.fillStyle = '#070c17';
+          ctx2d.fillStyle = '#141c2f';
           ctx2d.fillRect(0, 0, vpW, vpH);
         }
 
@@ -2489,10 +2505,10 @@
         drawPrim(true,  0, 200, cz - 118, 0, 0, Math.PI*0.5, 7, 370, 7, C_CHROME, '12 MsAD'); // 遠端橫向同步光軸
         addLabel('12 MsAD', 'MsAD 輸送帶馬達', leftRailX - 88, 238, cz - 108);
 
-        // 左右窄軌輸送帶 (支撐 PCB 底面 Y = 220) + 固定軌側 CY40 壓板氣缸塊
-        drawPrim(false, leftRailX - 9,  PCB_BOT_Y - 8, cz, 0,0,0, 18, 16, 290, C_BLUE, '12 MsAD');
+        // 左右窄軌輸送帶 (低飽和陽極金屬藍灰/暗青灰，保留固定/活動軌教學辨識同時凸顯綠色 PCB)
+        drawPrim(false, leftRailX - 9,  PCB_BOT_Y - 8, cz, 0,0,0, 18, 16, 290, C_RAIL_FIX, '12 MsAD');
         drawPrim(false, leftRailX - 18, PCB_BOT_Y + 4, cz + 85, 0,0,0, 18, 10, 24, C_WHITE); // CY40 壓板氣缸塊
-        drawPrim(false, rightRailX + 9, PCB_BOT_Y - 8, cz, 0,0,0, 18, 16, 290, C_TEAL, '13 MsAC');
+        drawPrim(false, rightRailX + 9, PCB_BOT_Y - 8, cz, 0,0,0, 18, 16, 290, C_RAIL_MOV, '13 MsAC');
         addLabel('13 MsAC', `活動軌 (${Math.round(STATE.width)}mm)`, rightRailX + 30, 245, cz + 85);
 
         // 皮帶動態刻度塊
