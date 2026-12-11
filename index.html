@@ -1749,12 +1749,16 @@
               float spec1 = pow(max(dot(N, H1), 0.0), shininess) * uSpec * specScale;
               float spec2 = pow(max(dot(N, H2), 0.0), 28.0) * uSpec * 0.30 * specScale;
               // 邊緣輪廓光 (Fresnel Rim Light)，讓炭灰馬達與拖鏈在深藍灰背景中清楚跳出
-              float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * mix(0.14, 0.28, isMetal);
-              // 金屬件加入簡易天/地環境反射對比，與霧面烤漆拉開質感差異
-              float skyBounce = (0.5 + 0.5 * N.y) * 0.14 * isMetal;
-              vec3 lit = baseCol * (0.34 + 0.54 * diff1)
+              float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * mix(0.14, 0.26, isMetal);
+              // 程序化 Studio 環境反射 (無須外部 HDRI，讓鍍鉻 Z 軸圓桿、導軌與螺桿呈現真實金屬高反差反光)
+              vec3 R = reflect(-V, N);
+              float envBand = smoothstep(-0.15, 0.35, R.y) * 0.55 + pow(max(R.y, 0.0), 6.0) * 0.45;
+              float envHorizon = smoothstep(0.0, 0.22, abs(R.y));
+              vec3 metalEnv = mix(vec3(0.18, 0.24, 0.34), vec3(0.88, 0.94, 1.0), envBand * envHorizon) * (0.28 * isMetal);
+              vec3 lit = baseCol * (mix(0.36, 0.26, isMetal) + mix(0.54, 0.48, isMetal) * diff1)
                        + baseCol * vec3(0.75, 0.88, 1.0) * (0.24 * diff2)
-                       + vec3(0.78, 0.88, 1.0) * (rim + skyBounce)
+                       + metalEnv
+                       + vec3(0.78, 0.88, 1.0) * rim
                        + vec3(1.0, 0.99, 0.96) * spec1
                        + vec3(0.70, 0.85, 1.0) * spec2;
               gl_FragColor = vec4(min(lit, vec3(1.0)), 1.0);
@@ -1874,6 +1878,8 @@
       const C_RAIL_FIX = [0.24, 0.42, 0.62];
       const C_RAIL_MOV = [0.22, 0.48, 0.48];
       const C_ANTHRACITE = [0.18, 0.22, 0.29];
+      const C_BASE_FRAME = [0.38, 0.43, 0.51];
+      const C_BRAND      = [0.16, 0.46, 0.78];
       const C_GUNMETAL   = [0.30, 0.35, 0.43];
 
       const C_GRID   = [0.20, 0.27, 0.39];
@@ -2168,14 +2174,16 @@
           drawPrim(false, 0, -29, g, 0,0,0, 960, 1, 2, C_GRID);
         }
 
-        // A. 機台底座、外側高台與輸送龍門側掛支撐平台 (深炭灰 Anthracite 機座，凸顯高明度白色 O 型壓合框)
+        // A. 機台底座、外側高台與輸送龍門側掛支撐平台 (「亮框、暗腔」：中鋼灰藍外框 + 深炭灰內腔 + 工業藍品牌飾條)
         drawPrim(false, 0, -14, 0, 0,0,0, 580, 28, 560, C_ANTHRACITE);
-        drawPrim(false, -255, 65, 0, 0,0,0, 56, 130, 520, C_ANTHRACITE);
-        drawPrim(false,  255, 65, 0, 0,0,0, 56, 130, 520, C_ANTHRACITE);
-        drawPrim(false, -212, 120, 0, 0,0,0, 52, 16, 520, C_DARK); // 左輸送龍門螺桿承台 (鎖於高台內側)
-        drawPrim(false,  212, 120, 0, 0,0,0, 52, 16, 520, C_DARK); // 右輸送龍門螺桿承台
-        drawPrim(false, 0, 18,  260, 0,0,0, 570, 36, 36, C_DARK);
-        drawPrim(false, 0, 18, -260, 0,0,0, 570, 36, 36, C_DARK);
+        drawPrim(false, -255, 65, 0, 0,0,0, 56, 130, 520, C_BASE_FRAME);
+        drawPrim(false,  255, 65, 0, 0,0,0, 56, 130, 520, C_BASE_FRAME);
+        drawPrim(false, -212, 120, 0, 0,0,0, 52, 16, 520, C_GRAY); // 左輸送龍門螺桿承台 (鎖於高台內側)
+        drawPrim(false,  212, 120, 0, 0,0,0, 52, 16, 520, C_GRAY); // 右輸送龍門螺桿承台
+        drawPrim(false, 0, 18,  260, 0,0,0, 570, 36, 36, C_BASE_FRAME);
+        drawPrim(false, 0, 18, -260, 0,0,0, 570, 36, 36, C_BASE_FRAME);
+        drawPrim(false, 0, 38,  275, 0,0,0, 570,  4,  8, C_BRAND); // 前底座工業藍品牌飾條
+        drawPrim(false, 0, 38, -275, 0,0,0, 570,  4,  8, C_BRAND); // 後底座工業藍品牌飾條
 
         // A2. 白色外罩框架 (移除了擋視線的左右大黑側板，精簡高度)
         const fw = 300, fh = 590, fd = 288;
@@ -2274,6 +2282,8 @@
         drawPrim(false, -245, 275, pz, 0,0,0, 40, 380, 54, C_WHITE, '11 MsFA');
         drawPrim(false,  245, 275, pz, 0,0,0, 40, 380, 54, C_WHITE, '15 MsFB');
         drawPrim(false, 0, 465, pz, 0,0,0, 530, 46, 58, C_WHITE, '11 MsFA');
+        drawPrim(false, -266, 465, pz, 0,0,0,  5, 44, 58, C_BRAND, '11 MsFA'); // 龍門頂部左端工業藍識別蓋板
+        drawPrim(false,  266, 465, pz, 0,0,0,  5, 44, 58, C_BRAND, '15 MsFB'); // 龍門頂部右端工業藍識別蓋板
         drawPrim(false, 0,  62, pz, 0,0,0, 530, 36, 54, C_SILVER, '11 MsFA');
         // 四角 45° 斜切補強肋
         drawPrim(false, -205, 422, pz, 0,0, 0.78, 70, 24, 42, C_SILVER);
@@ -2323,7 +2333,7 @@
         const guideCenterY = 506 - STATE.upperPressPos; // 導柱長 112mm，隨 upperPressPos 同步下移滑入導套
         drawPrim(true, ux - 44, guideCenterY, pz, 0,0,0, 14, 112, 14, C_CHROME, '22 MsCA'); // 左滑動導柱
         drawPrim(true, ux + 44, guideCenterY, pz, 0,0,0, 14, 112, 14, C_CHROME, '22 MsCA'); // 右滑動導柱
-        addLabel('22 MsCA', 'MsCA 上壓', ux, 594, pz);
+        addLabel('22 MsCA', 'MsCA 上壓', ux + 66, 556, pz);
 
         // 上壓頭精密模具塊 (槍鐵本體 + T1~T6 識別色帶，空座時隱藏)
         if (STATE.loadedToolIdx >= 0) {
@@ -2418,13 +2428,13 @@
           const td = TOOL_MAGAZINE[STATE.loadedToolIdx];
           drawAtcTool(lx, anvilTopY - 5, pz, lRotRad, td.w, 10, td.d, td.col, '21 MsDB');
         }
-        // 21 MsDB 旋轉法蘭 + T 型槽快換座: [anvilTopY - 20, anvilTopY - 10]
-        drawPrim(true,  lx, anvilTopY - 15, pz, 0, lRotRad, 0, 38, 10, 38, C_SILVER, '21 MsDB');
+        // 21 MsDB 旋轉法蘭 + T 型槽快換座 (與上旋轉法蘭統一橘琥珀色標示動態作用點)
+        drawPrim(true,  lx, anvilTopY - 15, pz, 0, lRotRad, 0, 38, 10, 38, C_AMBER, '21 MsDB');
         // 下頂升伸縮軸
         const lRodH = Math.max(20, (anvilTopY - 20) - 96);
         drawPrim(true, lx, 96 + lRodH * 0.5, pz, 0,0,0, 22, lRodH, 22, C_CHROME, '18 MsDA');
-        addLabel('21 MsDB', `MsDB 下旋轉 (${Math.round(STATE.lowerRotDeg)}°)`, lx + 55, anvilTopY - 14, pz);
-        addLabel('18 MsDA', 'MsDA 下頂升', lx, 118, pz + 45);
+        addLabel('21 MsDB', `MsDB 下旋轉 (${Math.round(STATE.lowerRotDeg)}°)`, lx + 58, anvilTopY - 14, pz);
+        addLabel('18 MsDA', 'MsDA 下頂升', lx - 72, 118, pz + 46);
 
         // C3b. 下刀庫（黑色梳齒槽位架固定於 O 型龍門下樑側邊，偏移 Z=-58）+ 下 U 型移動勾（隨 MsFD 橫移）
         const lMagY = LOWER_HOME_ANVIL_TOP_Y - 12; // 163mm，對齊 MsDA=0 時快換座高度
