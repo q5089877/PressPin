@@ -820,6 +820,61 @@
       color: #cbd5e1;
     }
 
+    .info-tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .info-tab-btn {
+      flex: 1;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(30, 41, 59, 0.7);
+      color: #94a3b8;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .info-tab-btn.active {
+      background: rgba(2, 132, 199, 0.25);
+      border-color: var(--accent);
+      color: #f8fafc;
+    }
+
+    .info-pane { display: none; }
+    .info-pane.active { display: block; }
+
+    .info-sec-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--accent);
+      margin: 10px 0 6px;
+    }
+
+    .info-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+      color: #cbd5e1;
+    }
+
+    .info-table th, .info-table td {
+      text-align: left;
+      padding: 5px 7px;
+      border-bottom: 1px solid rgba(71, 85, 105, 0.45);
+      vertical-align: top;
+      line-height: 1.45;
+    }
+
+    .info-table th {
+      color: #94a3b8;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
     .info-list li strong {
       color: #f8fafc;
       font-weight: 800;
@@ -1210,22 +1265,50 @@
     </div>
   </div>
 
-  <!-- 功能說明彈窗 -->
+  <!-- 功能與機構說明彈窗 -->
   <div id="info-modal" onclick="if(event.target===this) toggleInfoModal(false)">
-    <div class="info-card" role="dialog" aria-modal="true" aria-label="設備功能說明">
+    <div class="info-card" role="dialog" aria-modal="true" aria-label="設備功能說明" style="max-width:540px;">
       <div class="info-head">
-        <h2>線上式全自動 PCB 免焊壓接機 — 功能說明</h2>
+        <h2>線上式全自動 PCB 免焊壓接機 — 說明</h2>
         <button class="pill-btn" onclick="toggleInfoModal(false)">✕ 關閉</button>
       </div>
-      <p class="info-lead">這台是線上式全自動 PCB 免焊壓接機，主要功能如下：</p>
-      <ul class="info-list">
-        <li><strong>免焊冷壓：</strong>以高推力伺服缸將魚眼針連接器壓入 PCB 通孔，免去高溫焊接與板彎風險。</li>
-        <li><strong>O 型框對壓：</strong>上下壓頭於閉合框內同步對壓，抵消噸級反作用力，防止機架變形與破板。</li>
-        <li><strong>多點巡檢對位：</strong>結合視覺對位、橫移與旋轉軸，自動依各元件座標、角度與高度精準壓合。</li>
-        <li><strong>自動換模：</strong>內建上下隨動刀庫，依不同連接器自動更換壓合治具，單板多樣免停機換線。</li>
-        <li><strong>自動接駁調寬：</strong>獨立輸送龍門銜接產線，壓合時鎖定靜止；軌道自動調寬可快速換線。</li>
-        <li><strong>品管與安全：</strong>即時監控「壓力－位移」曲線攔截歪針不良，並具安全門與分區 STO 防護。</li>
-      </ul>
+      <div class="info-tabs">
+        <button id="info-tab-overview" class="info-tab-btn active" onclick="switchInfoTab('overview')">設備主要功能</button>
+        <button id="info-tab-motion" class="info-tab-btn" onclick="switchInfoTab('motion')">機構動作與 12 軸</button>
+      </div>
+      <div id="info-pane-overview" class="info-pane active">
+        <p class="info-lead">這台是線上式全自動 PCB 免焊壓接機，主要功能如下：</p>
+        <ul class="info-list">
+          <li><strong>免焊冷壓：</strong>以高推力伺服缸將魚眼針連接器壓入 PCB 通孔，免去高溫焊接與板彎風險。</li>
+          <li><strong>O 型框對壓：</strong>上下壓頭於閉合框內同步對壓，抵消噸級反作用力，防止機架變形與破板。</li>
+          <li><strong>多點巡檢對位：</strong>結合視覺對位、橫移與旋轉軸，自動依各元件座標、角度與高度精準壓合。</li>
+          <li><strong>自動換模：</strong>內建上下隨動刀庫，依不同連接器自動更換壓合治具，單板多樣免停機換線。</li>
+          <li><strong>自動接駁調寬：</strong>獨立輸送龍門銜接產線，壓合時鎖定靜止；軌道自動調寬可快速換線。</li>
+          <li><strong>品管與安全：</strong>即時監控「壓力－位移」曲線攔截歪針不良，並具安全門與分區 STO 防護。</li>
+        </ul>
+      </div>
+      <div id="info-pane-motion" class="info-pane">
+        <div class="info-sec-title" style="margin-top:0;">一、12 軸與隨動 ATC 分工</div>
+        <table class="info-table">
+          <thead><tr><th>子系統</th><th>軸號</th><th>機構動作</th></tr></thead>
+          <tbody>
+            <tr><td><strong>輸送調寬</strong></td><td><code>MsAA/AB</code></td><td>雙驅輸送龍門 Z 軸進退，壓合時鎖定靜止</td></tr>
+            <tr><td></td><td><code>MsAD / AC</code></td><td>皮帶固定流向 <code>R→L</code>；單側活動軌調寬 <code>100~220mm</code></td></tr>
+            <tr><td><strong>O 型壓框</strong></td><td><code>MsFA/FB</code></td><td>雙驅壓合龍門 Z 軸移動，反作用力封閉於框內抵消</td></tr>
+            <tr><td><strong>上壓視覺</strong></td><td><code>MsFC/CA/CB</code></td><td>上橫移、伺服施壓（兩段退位）與旋轉；相機鎖於 <code>MsCA</code> 偏心對位</td></tr>
+            <tr><td><strong>下頂支撐</strong></td><td><code>MsFD/DA/DB</code></td><td>下橫移、頂升托底防破板與同步旋轉對位</td></tr>
+            <tr><td><strong>上下 ATC</strong></td><td><code>CY0A + CYCB</code></td><td>隨龍門 6 槽刀庫（<code>T1~T6</code>），U 型勾閃避壓頭自動換模</td></tr>
+          </tbody>
+        </table>
+        <div class="info-sec-title">二、自動壓合 5 步循環</div>
+        <ul class="info-list" style="gap:6px;">
+          <li style="padding:6px 9px;"><strong>1. 調寬進板 → 2. 輸送就位：</strong><code>MsAC</code> 調寬、<code>MsAD</code> 由 <code>+Z</code> 進板夾緊，輸送龍門移至中央鎖定。</li>
+          <li style="padding:6px 9px;"><strong>3. 逐顆巡檢壓合：</strong>ATC 自動換模 → 相機偏心拍照 → 上下同軸旋轉對位 → <code>MsDA</code> 先托底、<code>MsCA</code> 下壓並監控 F-D 曲線 → 退至待命高切下一顆。</li>
+          <li style="padding:6px 9px;"><strong>4. 復歸 → 5. 出板清線：</strong>全板壓完 <code>MsCA</code> 回原點、輸送退位並送往 <code>-Z</code> 出板。</li>
+        </ul>
+        <div class="info-sec-title">三、安全連鎖（STO / SLS）</div>
+        <p style="font-size:11.5px;color:#cbd5e1;line-height:1.5;">Auto 開門觸發壓合區 <strong>STO</strong>；JOG 開門強制進入 <strong>SLS 限速（0.3x）</strong>；拍下 <strong>E-Stop</strong> 全區鎖定，須關門並兩段式 <code>Safety Reset</code> 復歸。</p>
+      </div>
     </div>
   </div>
 
@@ -3956,6 +4039,15 @@
         STATE.autoRandomPcb = !STATE.autoRandomPcb;
         if (STATE.sideTab === 'list') renderSidebar();
         showToast(STATE.autoRandomPcb ? '已開啟：每片新 PCB 自動隨機換板型' : '已鎖定：固定目前板型重複量產');
+      };
+
+      window.switchInfoTab = function (tab) {
+        ['overview', 'motion'].forEach(t => {
+          const b = document.getElementById('info-tab-' + t);
+          const p = document.getElementById('info-pane-' + t);
+          if (b) b.className = t === tab ? 'info-tab-btn active' : 'info-tab-btn';
+          if (p) p.className = t === tab ? 'info-pane active' : 'info-pane';
+        });
       };
 
       window.selectAxis = function (id) {
