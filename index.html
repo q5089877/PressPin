@@ -1737,26 +1737,26 @@
                 baseCol *= (0.78 + 0.22 * groove);
                 specScale = 0.65 + 0.55 * groove;
               }
-              vec3 L1 = normalize(vec3(0.48, 0.84, 0.46));   // 主光 (暖白頂前右)
-              vec3 L2 = normalize(vec3(-0.62, 0.32, -0.71)); // 補光 (冷藍背左，拉出暗面層次)
+              vec3 L1 = normalize(vec3(0.24, 0.82, 0.52));   // 主光 (拉開正面 +Z 與側面 +X 明暗轉折)
+              vec3 L2 = normalize(vec3(-0.68, 0.28, -0.68)); // 補光 (弱冷藍背左，保留立體稜線對比)
               vec3 V = normalize(uCamPos - vWorldPos);
               vec3 H1 = normalize(L1 + V);
               vec3 H2 = normalize(L2 + V);
               float diff1 = max(dot(N, L1), 0.0);
               float diff2 = max(dot(N, L2), 0.0);
               float isMetal = step(0.30, uSpec);
-              float shininess = mix(24.0, 60.0, isMetal);
+              float shininess = mix(24.0, 64.0, isMetal);
               float spec1 = pow(max(dot(N, H1), 0.0), shininess) * uSpec * specScale;
-              float spec2 = pow(max(dot(N, H2), 0.0), 28.0) * uSpec * 0.30 * specScale;
+              float spec2 = pow(max(dot(N, H2), 0.0), 28.0) * uSpec * 0.26 * specScale;
               // 邊緣輪廓光 (Fresnel Rim Light)，讓炭灰馬達與拖鏈在深藍灰背景中清楚跳出
-              float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * mix(0.14, 0.26, isMetal);
+              float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * mix(0.12, 0.26, isMetal);
               // 程序化 Studio 環境反射 (無須外部 HDRI，讓鍍鉻 Z 軸圓桿、導軌與螺桿呈現真實金屬高反差反光)
               vec3 R = reflect(-V, N);
               float envBand = smoothstep(-0.15, 0.35, R.y) * 0.55 + pow(max(R.y, 0.0), 6.0) * 0.45;
               float envHorizon = smoothstep(0.0, 0.22, abs(R.y));
-              vec3 metalEnv = mix(vec3(0.18, 0.24, 0.34), vec3(0.88, 0.94, 1.0), envBand * envHorizon) * (0.28 * isMetal);
-              vec3 lit = baseCol * (mix(0.36, 0.26, isMetal) + mix(0.54, 0.48, isMetal) * diff1)
-                       + baseCol * vec3(0.75, 0.88, 1.0) * (0.24 * diff2)
+              vec3 metalEnv = mix(vec3(0.18, 0.24, 0.34), vec3(0.90, 0.95, 1.0), envBand * envHorizon) * (0.30 * isMetal);
+              vec3 lit = baseCol * (mix(0.32, 0.24, isMetal) + mix(0.60, 0.50, isMetal) * diff1)
+                       + baseCol * vec3(0.75, 0.88, 1.0) * (0.16 * diff2)
                        + metalEnv
                        + vec3(0.78, 0.88, 1.0) * rim
                        + vec3(1.0, 0.99, 0.96) * spec1
@@ -1875,15 +1875,15 @@
       const C_ORANGE = [0.95, 0.48, 0.14];
       const C_AMBER  = [0.94, 0.62, 0.12];
       const C_LED    = [0.96, 0.99, 1.00];
-      const C_RAIL_FIX = [0.24, 0.42, 0.62];
-      const C_RAIL_MOV = [0.22, 0.48, 0.48];
+      const C_RAIL_FIX = [0.34, 0.42, 0.52];
+      const C_RAIL_MOV = [0.58, 0.63, 0.70];
       const C_ANTHRACITE = [0.18, 0.22, 0.29];
       const C_BASE_FRAME = [0.38, 0.43, 0.51];
-      const C_BRAND      = [0.16, 0.46, 0.78];
+      const C_BRAND      = [0.184, 0.435, 0.710];
       const C_GUNMETAL   = [0.30, 0.35, 0.43];
 
       const C_GRID   = [0.20, 0.27, 0.39];
-      const METAL_COLS = new Set([C_CHROME, C_GOLD, C_SILVER, C_AMBER, C_RAIL_FIX, C_RAIL_MOV, C_GUNMETAL]);
+      const METAL_COLS = new Set([C_CHROME, C_GOLD, C_SILVER, C_GRAY, C_AMBER, C_RAIL_FIX, C_RAIL_MOV, C_GUNMETAL]);
 
       function isAxisHL(axisId) {
         if (!axisId) return false;
@@ -2178,6 +2178,11 @@
         drawPrim(false, 0, -14, 0, 0,0,0, 580, 28, 560, C_ANTHRACITE);
         drawPrim(false, -255, 65, 0, 0,0,0, 56, 130, 520, C_BASE_FRAME);
         drawPrim(false,  255, 65, 0, 0,0,0, 56, 130, 520, C_BASE_FRAME);
+        // 左右底座外壁踢腳收邊 + 中央分模凹槽線 (破除大面積側面平面感)
+        drawPrim(false, -255,  7, 0, 0,0,0, 58,  14, 524, C_ANTHRACITE);
+        drawPrim(false,  255,  7, 0, 0,0,0, 58,  14, 524, C_ANTHRACITE);
+        drawPrim(false, -283.5, 66, 0, 0,0,0, 2,  4, 500, C_DARK);
+        drawPrim(false,  283.5, 66, 0, 0,0,0, 2,  4, 500, C_DARK);
         drawPrim(false, -212, 120, 0, 0,0,0, 52, 16, 520, C_GRAY); // 左輸送龍門螺桿承台 (鎖於高台內側)
         drawPrim(false,  212, 120, 0, 0,0,0, 52, 16, 520, C_GRAY); // 右輸送龍門螺桿承台
         drawPrim(false, 0, 18,  260, 0,0,0, 570, 36, 36, C_BASE_FRAME);
@@ -2284,6 +2289,8 @@
         drawPrim(false, 0, 465, pz, 0,0,0, 530, 46, 58, C_WHITE, '11 MsFA');
         drawPrim(false, -266, 465, pz, 0,0,0,  5, 44, 58, C_BRAND, '11 MsFA'); // 龍門頂部左端工業藍識別蓋板
         drawPrim(false,  266, 465, pz, 0,0,0,  5, 44, 58, C_BRAND, '15 MsFB'); // 龍門頂部右端工業藍識別蓋板
+        drawPrim(false, 0, 444, pz + 29.5, 0,0,0, 526, 4, 2, C_BRAND, '11 MsFA'); // 上橫梁正面品牌貫穿線
+        drawPrim(false, 0, 444, pz - 29.5, 0,0,0, 526, 4, 2, C_BRAND, '11 MsFA'); // 上橫梁背面品牌貫穿線
         drawPrim(false, 0,  62, pz, 0,0,0, 530, 36, 54, C_SILVER, '11 MsFA');
         // 四角 45° 斜切補強肋
         drawPrim(false, -205, 422, pz, 0,0, 0.78, 70, 24, 42, C_SILVER);
