@@ -3090,6 +3090,7 @@
               STATE.beltPhase = posMod(STATE.beltPhase + beltDir * effDt * vBelt, 56);
               if (Math.abs(STATE.pcbLocalZ) < 0.5) {
                 PCB_COMPONENTS.forEach(c => c.pressDepth = 0);
+                if (typeof SFX !== 'undefined') SFX.pneumatic(false); // CY40 進板定位夾緊排氣
                 STATE.step = 2;
               }
             }
@@ -3150,6 +3151,7 @@
                     STATE.atcTransitToolIdx = STATE.loadedToolIdx;
                     STATE.loadedToolIdx = -1;
                     STATE.atcToolFrac = 0;
+                    if (typeof SFX !== 'undefined') SFX.pneumatic(false); // CYCB 氣壓銷咬合舊模
                     STATE.atcPhase = 3;
                   }
                 }
@@ -3162,6 +3164,7 @@
                 if (STATE.hookZOff >= 83.5) {
                   STATE.hookZOff = 84;
                   STATE.atcTransitToolIdx = -1; // 舊模已歸槽，槽位綠燈亮
+                  if (typeof SFX !== 'undefined') SFX.pneumatic(false); // 舊模入槽釋放
                   STATE.atcPhase = 4;
                 }
               } else if (STATE.atcPhase === 4) {
@@ -3192,6 +3195,7 @@
                   STATE.hookZOff = 84;
                   STATE.atcTransitToolIdx = STATE.targetToolIdx;
                   STATE.atcToolFrac = 1;
+                  if (typeof SFX !== 'undefined') SFX.pneumatic(false); // CYCB 勾取新模
                   STATE.atcPhase = 7;
                 }
               } else if (STATE.atcPhase === 7) {
@@ -3204,6 +3208,7 @@
                   STATE.hookZOff = 18;
                   STATE.loadedToolIdx = STATE.targetToolIdx;
                   STATE.atcTransitToolIdx = -1;
+                  if (typeof SFX !== 'undefined') SFX.pneumatic(true); // 新模夾緊定位排氣
                   STATE.atcPhase = 8;
                 }
               } else if (STATE.atcPhase === 8) {
@@ -3238,6 +3243,7 @@
                 if (Math.abs(STATE.pressZ - visZ) < 0.6 && Math.abs(STATE.upperX - visX) < 0.6) {
                   STATE.camFlash = 0.42;
                   STATE.visionTarget = { x: m.worldX, y: m.compTopY, z: m.worldZ };
+                  if (typeof SFX !== 'undefined') SFX.camSnap(); // Cognex 閃光快門提示音
                 }
               }
             } else if (STATE.subPhase === 0) {
@@ -3275,6 +3281,7 @@
               if (Math.abs(STATE.upperPressPos - targetPos) < 0.15) {
                 STATE.upperPressPos = targetPos;
                 STATE.timer = 0.25;
+                if (typeof SFX !== 'undefined') SFX.pressSeat(); // 魚眼針壓入座底悶響
                 STATE.subPhase = 3;
               }
             } else if (STATE.subPhase === 3) {
@@ -3768,6 +3775,7 @@
 
       window.toggleDoor = function () {
         STATE.doorOpen = !STATE.doorOpen;
+        if (typeof SFX !== 'undefined') SFX.doorLatch(STATE.doorOpen);
         const btn = document.getElementById('btn-door');
         if (STATE.doorOpen) {
           if (!STATE.showFrame) {
@@ -3888,7 +3896,7 @@
         updateJogBarUI();
         if (STATE.sideTab === 'ctrl') renderSidebar();
         showToast('🛑 急停 E-Stop 觸發：全機 12 軸 STO 斷扭鎖定！');
-        if (typeof SFX !== 'undefined') SFX.alarm();
+        if (typeof SFX !== 'undefined') { SFX.estopSlam(); SFX.alarm(); }
       };
 
       window.requestWidth = function (mm) {
@@ -4428,11 +4436,13 @@
       }, { passive: false });
 
       // =========================================================================
-      // 9.5 純 Web Audio API 合成音效 (零外部音檔，預設靜音) + 90 秒互動挑戰模組
+      // 9.5 純 Web Audio API 合成音效 (零外部音檔，含機台事件音效組) + 互動挑戰模組
       // =========================================================================
       const SFX = {
         enabled: true,
         ctx: null,
+        _noiseBuf: null,
+        _lastPlay: {},
         ensureCtx() {
           if (!this.enabled) return null;
           if (!this.ctx) {
@@ -4443,7 +4453,71 @@
           if (this.ctx.state === 'suspended') {
             try { this.ctx.resume(); } catch (_) {}
           }
+          if (!this._noiseBuf && this.ctx) {
+            const len = Math.floor(this.ctx.sampleRate * 0.25);
+            const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+            const ch = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+            this._noiseBuf = buf;
+          }
           return this.ctx;
+        },
+        _canPlay(key, cooldownMs = 90) {
+          const now = performance.now();
+          if (now - (this._lastPlay[key] || 0) < cooldownMs) return false;
+          this._lastPlay[key] = now;
+          return true;
+        },
+        noise(dur, bandFreq = 2400, q = 2.2, gainVal = 0.05, delay = 0) {
+          const ctx = this.ensureCtx();
+          if (!ctx || !this._noiseBuf) return;
+          const t0 = ctx.currentTime + delay;
+          const src = ctx.createBufferSource();
+          src.buffer = this._noiseBuf;
+          const filt = ctx.createBiquadFilter();
+          filt.type = 'bandpass';
+          filt.frequency.setValueAtTime(bandFreq, t0);
+          filt.Q.setValueAtTime(q, t0);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.exponentialRampToValueAtTime(gainVal, t0 + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+          src.connect(filt);
+          filt.connect(g);
+          g.connect(ctx.destination);
+          src.start(t0);
+          src.stop(t0 + dur + 0.02);
+        },
+        pneumatic(heavy = false) {
+          if (!this._canPlay('pneu', 110)) return;
+          this.noise(heavy ? 0.095 : 0.065, heavy ? 1950 : 2600, 2.4, heavy ? 0.055 : 0.042, 0);
+          this.tone(heavy ? 1150 : 1450, 0.024, 'triangle', 0.032, heavy ? 0.045 : 0.028, 520);
+        },
+        camSnap() {
+          if (!this._canPlay('cam', 95)) return;
+          this.tone(2400, 0.016, 'sine', 0.032, 0);
+          this.tone(3600, 0.022, 'sine', 0.028, 0.018);
+        },
+        pressSeat() {
+          if (!this._canPlay('seat', 100)) return;
+          this.tone(145, 0.095, 'triangle', 0.105, 0, 52);
+          this.tone(980, 0.024, 'sine', 0.038, 0.012, 420);
+        },
+        doorLatch(isOpen) {
+          if (!this._canPlay('door', 80)) return;
+          if (isOpen) {
+            this.tone(420, 0.045, 'triangle', 0.055, 0, 760);
+            this.noise(0.035, 2200, 2.0, 0.035, 0.01);
+          } else {
+            this.tone(320, 0.065, 'triangle', 0.07, 0, 130);
+            this.tone(920, 0.024, 'square', 0.028, 0.03, 460);
+          }
+        },
+        estopSlam() {
+          if (!this._canPlay('estop', 120)) return;
+          this.tone(185, 0.068, 'triangle', 0.11, 0, 58);
+          this.noise(0.032, 1600, 1.5, 0.06, 0);
+          this.tone(1650, 0.018, 'square', 0.03, 0.025, 820);
         },
         tone(freq, dur, type = 'sine', gainVal = 0.08, delay = 0, endFreq = null) {
           const ctx = this.ensureCtx();
