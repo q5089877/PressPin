@@ -1985,8 +1985,10 @@
       ];
 
       function drawPrim(isCyl, tx, ty, tz, rx, ry, rz, sx, sy, sz, color, axisId = null, threadCfg = null) {
-        const hl = isAxisHL(axisId);
-        const col = hl ? [0.22, 0.80, 0.99] : color;
+        const activeMove = !!axisId && (isAxisMoving(axisId) || (STATE.jogMode && mapToMaster(axisId) === STATE.jogAxisId));
+        const col = activeMove
+          ? [color[0] * 0.28 + 0.14, color[1] * 0.28 + 0.56, color[2] * 0.28 + 0.72]
+          : color;
 
         if (axisId) {
           const p = M4.project(currentVP, tx, ty, tz, vpW, vpH);
@@ -3426,11 +3428,11 @@
         const vWidth = vOf(STATE.width, prevPos.width);
         const vBeltAct = Math.max(beltSpeed, vOf(STATE.pcbLocalZ, prevPos.pcbLocalZ));
 
-        // 更新各主軸運動保持計時 (0.45s 防閃爍，保壓期間持續顯示上下壓缸)
+        // 更新各主軸運動保持計時 (0.18s 防閃爍且停止即刻退色，保壓期間持續標示上下壓缸)
         for (const k in STATE.movingTimers) {
           STATE.movingTimers[k] = Math.max(0, STATE.movingTimers[k] - dt);
         }
-        const markMove = (id, v) => { if (v > 0.25) STATE.movingTimers[id] = 0.45; };
+        const markMove = (id, v) => { if (v > 0.25) STATE.movingTimers[id] = 0.18; };
         markMove('11 MsFA', vPressZ);
         markMove('14 MsAA', vConvZ);
         markMove('16 MsFC', vUpperX);
@@ -3442,8 +3444,8 @@
         markMove('13 MsAC', vWidth);
         markMove('12 MsAD', vBeltAct);
         if (STATE.running && !STATE.stoActive && STATE.step === 3 && STATE.subPhase === 3) {
-          STATE.movingTimers['22 MsCA'] = 0.35;
-          STATE.movingTimers['18 MsDA'] = 0.35;
+          STATE.movingTimers['22 MsCA'] = 0.18;
+          STATE.movingTimers['18 MsDA'] = 0.18;
         }
 
         setAxis('11 MsFA', STATE.pressZ, dynTrq('11 MsFA', 11.2, vPressZ, 0.09));
