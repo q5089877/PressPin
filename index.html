@@ -735,7 +735,7 @@
 
     .start-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(3, 1fr);
       gap: 10px;
       margin-top: 12px;
     }
@@ -758,11 +758,13 @@
     .start-choice:hover { transform: translateY(-1px); border-color: var(--accent); background: rgba(2, 132, 199, 0.22); }
     .start-choice.game { border-color: #a855f7; background: rgba(126, 34, 206, 0.22); }
     .start-choice.game:hover { border-color: #d8b4fe; background: rgba(126, 34, 206, 0.36); }
+    .start-choice.info { border-color: #0ea5e9; background: rgba(14, 165, 233, 0.14); }
+    .start-choice.info:hover { border-color: #7dd3fc; background: rgba(14, 165, 233, 0.26); }
     .start-choice-icon { font-size: 22px; line-height: 1; }
     .start-choice-title { font-size: 14px; font-weight: 800; color: #f8fafc; }
     .start-choice-desc { font-size: 11.5px; color: #cbd5e1; line-height: 1.45; }
 
-    @media (max-width: 480px) {
+    @media (max-width: 600px) {
       .start-grid { grid-template-columns: 1fr; }
     }
 
@@ -1240,13 +1242,13 @@
     </nav>
   </div>
 
-  <!-- 啟動模式二選一彈窗 (預設顯示) -->
+  <!-- 啟動模式三選一彈窗 (預設顯示) -->
   <div id="start-modal" class="open">
-    <div class="info-card" role="dialog" aria-modal="true" aria-label="選擇操作模式" style="max-width:500px;">
+    <div class="info-card" role="dialog" aria-modal="true" aria-label="選擇操作模式" style="max-width:660px;">
       <div class="info-head">
-        <h2>12 軸 PCB 免焊壓接機 3D — 選擇模式</h2>
+        <h2>12 軸 PCB 免焊壓接機 3D — 選擇入口</h2>
       </div>
-      <p class="info-lead" style="margin-bottom:4px;">請選擇進入「自由模擬展示」或「2 分鐘產線互動挑戰」：</p>
+      <p class="info-lead" style="margin-bottom:4px;">請選擇進入「單純模擬」、「2 分鐘挑戰遊戲」或先閱讀「設備與機構說明」：</p>
       <div class="start-grid">
         <button class="start-choice" onclick="launchMode('sim')">
           <span class="start-choice-icon">🔧</span>
@@ -1258,9 +1260,11 @@
           <span class="start-choice-title">2 分鐘挑戰遊戲</span>
           <span class="start-choice-desc">限時量產並即時排除急單調寬、歪針攔截與安全門 STO 突發事件，結算損益評級。</span>
         </button>
-      </div>
-      <div style="display:flex;justify-content:flex-end;margin-top:12px;">
-        <button class="pill-btn" onclick="document.getElementById('start-modal').classList.remove('open'); toggleInfoModal(true);">ℹ 先看設備功能說明</button>
+        <button class="start-choice info" onclick="document.getElementById('start-modal').classList.remove('open'); switchInfoTab('overview'); toggleInfoModal(true);">
+          <span class="start-choice-icon">📖</span>
+          <span class="start-choice-title">設備與機構說明</span>
+          <span class="start-choice-desc">檢視機台主要功能、12 軸與隨動 ATC 分工、5 步壓合循環及 STO 安全連鎖。</span>
+        </button>
       </div>
     </div>
   </div>
