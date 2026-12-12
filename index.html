@@ -1842,13 +1842,15 @@
               float envBand = smoothstep(-0.15, 0.35, R.y) * 0.55 + pow(max(R.y, 0.0), 6.0) * 0.45;
               float envHorizon = smoothstep(0.0, 0.22, abs(R.y));
               vec3 metalEnv = mix(vec3(0.18, 0.24, 0.34), vec3(0.90, 0.95, 1.0), envBand * envHorizon) * (0.30 * isMetal);
-              vec3 lit = baseCol * (mix(0.32, 0.24, isMetal) + mix(0.60, 0.50, isMetal) * diff1)
-                       + baseCol * vec3(0.75, 0.88, 1.0) * (0.16 * diff2)
+              vec3 lit = baseCol * (mix(0.38, 0.30, isMetal) + mix(0.58, 0.50, isMetal) * diff1)
+                       + baseCol * vec3(0.78, 0.90, 1.0) * (0.22 * diff2)
                        + metalEnv
-                       + vec3(0.78, 0.88, 1.0) * rim
+                       + vec3(0.80, 0.90, 1.0) * rim
                        + vec3(1.0, 0.99, 0.96) * spec1
-                       + vec3(0.70, 0.85, 1.0) * spec2;
-              gl_FragColor = vec4(min(lit, vec3(1.0)), 1.0);
+                       + vec3(0.72, 0.86, 1.0) * spec2;
+              // 非線性中間調/暗部提亮 (pow 0.80)，改善手機螢幕偏暗而不讓高光過曝
+              vec3 outCol = pow(clamp(lit, 0.0, 1.0), vec3(0.80));
+              gl_FragColor = vec4(outCol, 1.0);
             }
           `;
           const compile = (type, src) => {
@@ -2249,11 +2251,11 @@
         currentVP = M4.multiply(proj, view);
 
         if (useWebGL && gl) {
-          gl.clearColor(0.078, 0.110, 0.185, 1.0);
+          gl.clearColor(0.098, 0.137, 0.220, 1.0);
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
           gl.uniform3f(loc.uCamPos, ex, ey, ez);
         } else if (ctx2d) {
-          ctx2d.fillStyle = '#141c2f';
+          ctx2d.fillStyle = '#192338';
           ctx2d.fillRect(0, 0, vpW, vpH);
         }
 
