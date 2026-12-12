@@ -1801,7 +1801,11 @@
             }
           `;
           const fsSrc = `
+            #ifdef GL_FRAGMENT_PRECISION_HIGH
+            precision highp float;
+            #else
             precision mediump float;
+            #endif
             varying vec3 vNorm;
             varying vec3 vWorldPos;
             uniform vec3 uColor;
@@ -1826,20 +1830,24 @@
               }
               vec3 L1 = normalize(vec3(0.24, 0.82, 0.52));   // 主光 (拉開正面 +Z 與側面 +X 明暗轉折)
               vec3 L2 = normalize(vec3(-0.68, 0.28, -0.68)); // 補光 (弱冷藍背左，保留立體稜線對比)
-              vec3 V = normalize(uCamPos - vWorldPos);
+              // 縮放 0.001 避免手機 fp16 GPU 在 normalize(1000mm) 時平方溢位 (>65504) 變全黑
+              vec3 V = normalize((uCamPos - vWorldPos) * 0.001);
               vec3 H1 = normalize(L1 + V);
               vec3 H2 = normalize(L2 + V);
               float diff1 = max(dot(N, L1), 0.0);
               float diff2 = max(dot(N, L2), 0.0);
               float isMetal = step(0.30, uSpec);
               float shininess = mix(24.0, 64.0, isMetal);
-              float spec1 = pow(max(dot(N, H1), 0.0), shininess) * uSpec * specScale;
-              float spec2 = pow(max(dot(N, H2), 0.0), 28.0) * uSpec * 0.26 * specScale;
-              // 邊緣輪廓光 (Fresnel Rim Light)，讓炭灰馬達與拖鏈在深藍灰背景中清楚跳出
-              float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * mix(0.12, 0.26, isMetal);
-              // 程序化 Studio 環境反射 (無須外部 HDRI，讓鍍鉻 Z 軸圓桿、導軌與螺桿呈現真實金屬高反差反光)
+              // 杜絕 Adreno/Mali 手機 GPU 執行 pow(0.0, y) 產生 NaN 導致整面變全黑
+              float spec1 = pow(max(dot(N, H1), 0.0001), shininess) * uSpec * specScale;
+              float spec2 = pow(max(dot(N, H2), 0.0001), 28.0) * uSpec * 0.26 * specScale;
+              float fres = clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0);
+              float rim = (fres * fres * fres) * mix(0.12, 0.26, isMetal);
+              // 程序化 Studio 環境反射 (無須外部 HDRI)
               vec3 R = reflect(-V, N);
-              float envBand = smoothstep(-0.15, 0.35, R.y) * 0.55 + pow(max(R.y, 0.0), 6.0) * 0.45;
+              float ryPos = max(R.y, 0.0);
+              float ry3 = ryPos * ryPos * ryPos;
+              float envBand = smoothstep(-0.15, 0.35, R.y) * 0.55 + (ry3 * ry3) * 0.45;
               float envHorizon = smoothstep(0.0, 0.22, abs(R.y));
               vec3 metalEnv = mix(vec3(0.18, 0.24, 0.34), vec3(0.90, 0.95, 1.0), envBand * envHorizon) * (0.30 * isMetal);
               vec3 lit = baseCol * (mix(0.38, 0.30, isMetal) + mix(0.58, 0.50, isMetal) * diff1)
@@ -1848,8 +1856,7 @@
                        + vec3(0.80, 0.90, 1.0) * rim
                        + vec3(1.0, 0.99, 0.96) * spec1
                        + vec3(0.72, 0.86, 1.0) * spec2;
-              // 非線性中間調/暗部提亮 (pow 0.80)，改善手機螢幕偏暗而不讓高光過曝
-              vec3 outCol = pow(clamp(lit, 0.0, 1.0), vec3(0.80));
+              vec3 outCol = pow(clamp(lit, vec3(0.0001), vec3(1.0)), vec3(0.84));
               gl_FragColor = vec4(outCol, 1.0);
             }
           `;
